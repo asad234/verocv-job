@@ -1,13 +1,6 @@
-// ══════════════════════════════════════════════════════════════════════
-// FILE LOCATION:  src/app/api/company/admin/manager-contracts/contract-employer/route.ts   (NEW)
-// URL:            GET /api/company/admin/manager-contracts/contract-employer
-// For the business admin writing a contract for a manager: their own company from
-// Settings → Company, with the admin as contact person.
-//   → { data: { companyName, orgNumber, companyAddress, contactPerson } }
-// (PersonalInfoDialog asks /api/company/managers/contract-employer — adminContractsBridge
-//  sends it here inside the business-admin dashboard.)
-// ══════════════════════════════════════════════════════════════════════
-
+// GET /api/company/admin/manager-contracts/contract-employer
+// For the business admin writing a contract for a manager: their own company,
+// with the admin as contact person.
 import { NextRequest, NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import config from '@payload-config'
