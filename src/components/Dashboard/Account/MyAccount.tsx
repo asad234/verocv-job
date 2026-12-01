@@ -1,4 +1,7 @@
 "use client"
+// CHANGE: General → "Personnummer" — shown ONLY to employees connected to a manager
+//         (accepted invitation). Digits only (YYYYMMDD-XXXX); your manager's contract
+//         form fills it in when they choose you. Saved on personal-information.personalNumber.
 import type React from "react"
 import { useState, useEffect, useRef } from "react"
 import { Icon } from "@iconify/react"
@@ -20,6 +23,7 @@ import ProfileImageSelector from "@/components/onboarding/ProfileImagePickerModa
 import RevokeAccessDialog from "@/components/shared/Revokeaccessdialog"
 import { notifyManagerAccessChanged, useManagerAccess } from "@/hooks/useManagerAccess"
 import ChangePasswordForm from "@/components/shared/ChangePasswordForm"
+import { cleanPersonalNumber, isValidPersonalNumber } from "@/utils/personalNumbers"
 
 
 // Shape of the new emergency-contact group on personal-information.
@@ -404,6 +408,10 @@ const MyAccount = () => {
     smsNotifications: false,
   })
 
+  // Personnummer — only for employees connected to a manager (used in their contract).
+  const [personalNumber, setPersonalNumber] = useState<string>("")
+  const [personalNumberInvalid, setPersonalNumberInvalid] = useState<boolean>(false)
+
   const [emergencyContact, setEmergencyContact] = useState<EmergencyContact>({
     firstName: "",
     lastName: "",
@@ -471,6 +479,7 @@ const MyAccount = () => {
           smsNotifications: false,
         },
       )
+      setPersonalNumber((personalInfo as { personalNumber?: string | null }).personalNumber || "")
       setEmergencyContact(
         (personalInfo as any).emergencyContact || {
           firstName: "",
@@ -481,7 +490,7 @@ const MyAccount = () => {
         },
       )
     }
-     
+
   }, [personalInfo, session?.user?.email])
 
   // Covers the case where there's no personal-information record yet at all
@@ -735,9 +744,18 @@ const MyAccount = () => {
       return
     }
 
+    // Personnummer (only shown — and only saved — when connected to a manager)
+    if (hasManagerAccess && !isValidPersonalNumber(personalNumber)) {
+      setPersonalNumberInvalid(true)
+      toast.error(language === "en" ? "Check the personal number — YYYYMMDD-XXXX." : "Kontrollera personnumret — ÅÅÅÅMMDD-XXXX.")
+      return
+    }
+
     const toastId = toast.loading(t.savingGeneralSettings)
     try {
-      const updatedInfo = { ...formData }
+      const updatedInfo = (hasManagerAccess
+        ? { ...formData, personalNumber: personalNumber.trim() }
+        : { ...formData }) as PersonalInformation
       await updatePersonalInformation(updatedInfo)
       setPersonalInfo(updatedInfo)
       setShowValidation(false) // Reset validation on successful save
@@ -962,6 +980,35 @@ const MyAccount = () => {
                         placeholder={t.homeAddressPlaceholder}
                       />
                     </div>
+                    {/* Personnummer — only when connected to a manager (used in your contract) */}
+                    {hasManagerAccess && (
+                      <div className="sm:col-span-1">
+                        <label className="block text-sm font-medium text-gray-700 mb-1">
+                          {language === "en" ? "Personal number" : "Personnummer"}
+                        </label>
+                        <input
+                          type="text"
+                          name="personalNumber"
+                          inputMode="numeric"
+                          autoComplete="off"
+                          value={personalNumber}
+                          onChange={(e) => {
+                            setPersonalNumber(cleanPersonalNumber(e.target.value))
+                            setPersonalNumberInvalid(false)
+                          }}
+                          aria-invalid={personalNumberInvalid || undefined}
+                          className={`w-full px-3 sm:px-4 py-2 sm:py-2.5 text-sm sm:text-base border rounded-md focus:outline-none transition-colors ${personalNumberInvalid ? "border-red-500 bg-pink-50" : "border-gray-300"}`}
+                          placeholder={language === "en" ? "YYYYMMDD-XXXX" : "ÅÅÅÅMMDD-XXXX"}
+                        />
+                        <p className={`text-xs mt-1 ${personalNumberInvalid ? "text-red-500" : "text-gray-400"}`}>
+                          {personalNumberInvalid
+                            ? (language === "en" ? "Use the format YYYYMMDD-XXXX" : "Använd formatet ÅÅÅÅMMDD-XXXX")
+                            : (language === "en"
+                              ? "Used in your employment contract. Only you and your manager can see it."
+                              : "Används i ditt anställningsavtal. Syns bara för dig och din chef.")}
+                        </p>
+                      </div>
+                    )}
                     <div className="sm:col-span-1">
                       <label className="block text-sm font-medium text-gray-700 mb-1">
                         {t.phoneNumberLabel} <span className="text-red-500">*</span>

@@ -1,5 +1,7 @@
+// FILE LOCATION:  src/collections/ManagerInfo.ts   (REPLACE) — new: personalNumber (personnummer)
 import type { CollectionConfig } from 'payload'
 import { validatePhoneField } from '@/utils/phone'
+import { validatePersonalNumberField } from '@/utils/personalNumbers'
 
 const ManagerInfo: CollectionConfig = {
   slug: 'manager-info',
@@ -26,6 +28,13 @@ const ManagerInfo: CollectionConfig = {
     { name: 'mobilePhone', label: 'Mobile Phone', type: 'text', validate: validatePhoneField },
     { name: 'jobTitle', label: 'Job Title', type: 'text' },
     { name: 'homeAddress', label: 'Home Address', type: 'text' },
+    // Personnummer — used in employment contracts (the admin's contract form fills it in).
+    {
+      name: 'personalNumber',
+      label: 'Personal Number',
+      type: 'text',
+      validate: validatePersonalNumberField,
+    },
     {
       name: 'gender',
       label: 'Gender',

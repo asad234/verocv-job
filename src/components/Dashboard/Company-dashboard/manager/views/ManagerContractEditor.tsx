@@ -1,4 +1,11 @@
 "use client"
+// RESPONSIVE (phones → desktop):
+//   • Header: title on its own row on phones, actions in a tidy grid (Send full width).
+//   • Phones/tablets: Basic information → section picker + editor → document style,
+//     so the editor is right at the top. The long section list is shown on desktop (xl) only.
+//   • Form fields use 16px text on phones so iPhone Safari doesn't zoom in on tap.
+//   • Choosing a section (list, phone dropdown, Previous/Next) scrolls to the writing area
+//     and puts the cursor in it — at the end of the text if the section is already filled.
 
 import type React from "react"
 import { useState, useEffect, useRef } from "react"
@@ -100,6 +107,50 @@ export default function ManagerContractEditor() {
 
   // The id currently in state — lets us skip re-fetching right after our own save.
   const loadedIdRef = useRef<string>("")
+
+  /* ── Jump to a section: scroll to the writing area + put the cursor in it ── */
+  const editorCardRef = useRef<HTMLDivElement>(null)
+  const jumpPending = useRef(false)
+  const goToSection = (key: SectionKey) => {
+    jumpPending.current = true
+    setActiveSection(key)
+  }
+  useEffect(() => {
+    if (!jumpPending.current) return
+    jumpPending.current = false
+    // Wait a frame so the editor for the new section has mounted.
+    const id = window.setTimeout(() => {
+      const card = editorCardRef.current
+      if (!card) return
+      card.scrollIntoView({ behavior: "smooth", block: "start" })
+      if (contract.status && contract.status !== "draft") return // sent → read only, just scroll
+      // The writing area — never a toolbar control (colour picker, font size…).
+      const field =
+        card.querySelector<HTMLElement>('[contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"]') ??
+        card.querySelector<HTMLElement>("textarea") ??
+        card.querySelector<HTMLElement>('input[type="text"], input:not([type])')
+      if (!field) return
+      field.focus({ preventScroll: true })
+      // Cursor at the end, so an already-filled section can be continued straight away.
+      try {
+        if (field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) {
+          const len = field.value.length
+          field.setSelectionRange(len, len)
+        } else {
+          const range = document.createRange()
+          range.selectNodeContents(field)
+          range.collapse(false)
+          const sel = window.getSelection()
+          sel?.removeAllRanges()
+          sel?.addRange(range)
+        }
+      } catch {
+        /* the field is focused — placing the cursor is just a nicety */
+      }
+    }, 60)
+    return () => window.clearTimeout(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSection])
 
   useEffect(() => { loadWebFontsForPreview() }, [])
 
@@ -328,12 +379,12 @@ export default function ManagerContractEditor() {
 
       {/* Sticky header */}
       <div className="sticky top-0 z-20 bg-white border-b border-gray-200">
-        <div className="px-4 sm:px-6 py-3 flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="px-3 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             <button onClick={back} className="w-9 h-9 rounded-xl border border-gray-200 flex items-center justify-center text-gray-500 hover:bg-gray-50 flex-shrink-0">
               <Icon icon="tabler:arrow-left" className="w-4 h-4" />
             </button>
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <h1 className="text-sm sm:text-base font-bold text-gray-800 truncate">
                 {runsToPlainText(contract.sections.agreementTitle) || (isEn ? "New Contract" : "Nytt Kontrakt")}
               </h1>
@@ -341,35 +392,50 @@ export default function ManagerContractEditor() {
                 {contract.employeeName || (isEn ? "No employee selected" : "Ingen medarbetare vald")}
               </p>
             </div>
-          </div>
-          <div className="flex items-center gap-2 flex-shrink-0 flex-wrap">
             {saveFlash && (
-              <span className="text-xs font-medium text-green-600 flex items-center gap-1 mr-1">
+              <span className="lg:hidden text-xs font-medium text-green-600 flex items-center gap-1 flex-shrink-0">
+                <Icon icon="tabler:check" className="w-3.5 h-3.5" /> {isEn ? "Saved" : "Sparat"}
+              </span>
+            )}
+          </div>
+          {/* Phones: 3 small buttons + Send full width · lg+: one row */}
+          <div className="grid grid-cols-3 gap-2 lg:flex lg:items-center lg:flex-shrink-0">
+            {saveFlash && (
+              <span className="hidden lg:flex text-xs font-medium text-green-600 items-center gap-1 mr-1">
                 <Icon icon="tabler:check" className="w-3.5 h-3.5" /> {isEn ? "Saved" : "Sparat"}
               </span>
             )}
             <button onClick={() => setShowGenerateDialog(true)} disabled={isLocked || saving}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-white transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+              className="flex items-center justify-center gap-1.5 px-2 sm:px-3 h-10 lg:h-auto lg:py-2 rounded-xl text-xs font-semibold text-white transition-all disabled:opacity-40 disabled:cursor-not-allowed min-w-0"
               style={{ backgroundColor: "rgb(109,40,217)" }}>
-              <Icon icon="tabler:wand" className="w-3.5 h-3.5" />
-              {isEn ? "Generate Contract" : "Generera Kontrakt"}
+              <Icon icon="tabler:wand" className="w-4 h-4 lg:w-3.5 lg:h-3.5 flex-shrink-0" />
+              <span className="truncate">
+                <span className="sm:hidden">{isEn ? "Generate" : "Generera"}</span>
+                <span className="hidden sm:inline">{isEn ? "Generate Contract" : "Generera Kontrakt"}</span>
+              </span>
             </button>
             <button onClick={handleDownloadPdf}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-gray-200 text-xs font-medium text-gray-600 hover:bg-gray-50 transition-all">
-              <Icon icon="tabler:download" className="w-3.5 h-3.5" />
-              {isEn ? "Download PDF" : "Ladda ned PDF"}
+              className="flex items-center justify-center gap-1.5 px-2 sm:px-3 h-10 lg:h-auto lg:py-2 rounded-xl border border-gray-200 bg-white text-xs font-medium text-gray-600 hover:bg-gray-50 transition-all min-w-0">
+              <Icon icon="tabler:download" className="w-4 h-4 lg:w-3.5 lg:h-3.5 flex-shrink-0" />
+              <span className="truncate">
+                <span className="sm:hidden">PDF</span>
+                <span className="hidden sm:inline">{isEn ? "Download PDF" : "Ladda ned PDF"}</span>
+              </span>
             </button>
             <button onClick={handleSaveDraft} disabled={isLocked || saving}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-gray-200 text-xs font-medium text-gray-600 hover:bg-gray-50 transition-all disabled:opacity-40 disabled:cursor-not-allowed">
+              className="flex items-center justify-center gap-1.5 px-2 sm:px-3 h-10 lg:h-auto lg:py-2 rounded-xl border border-gray-200 bg-white text-xs font-medium text-gray-600 hover:bg-gray-50 transition-all disabled:opacity-40 disabled:cursor-not-allowed min-w-0">
               {saving
                 ? <div className="w-3.5 h-3.5 border-2 border-gray-300 border-t-gray-600 rounded-full animate-spin" />
-                : <Icon icon="tabler:device-floppy" className="w-3.5 h-3.5" />}
-              {isEn ? "Save Draft" : "Spara Utkast"}
+                : <Icon icon="tabler:device-floppy" className="w-4 h-4 lg:w-3.5 lg:h-3.5 flex-shrink-0" />}
+              <span className="truncate">
+                <span className="sm:hidden">{isEn ? "Save" : "Spara"}</span>
+                <span className="hidden sm:inline">{isEn ? "Save Draft" : "Spara Utkast"}</span>
+              </span>
             </button>
             <button onClick={handleSendForSignature} disabled={isLocked || saving}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-white transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+              className="col-span-3 flex items-center justify-center gap-1.5 px-4 h-11 lg:h-auto lg:py-2 rounded-xl text-sm lg:text-xs font-semibold text-white transition-all disabled:opacity-40 disabled:cursor-not-allowed"
               style={{ backgroundColor: NAVY }}>
-              <Icon icon="tabler:send" className="w-3.5 h-3.5" />
+              <Icon icon="tabler:send" className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
               {isEn ? "Send for Signature" : "Skicka för Signering"}
             </button>
           </div>
@@ -378,7 +444,7 @@ export default function ManagerContractEditor() {
 
       {/* Banners */}
       {(error || isLocked || aiNotes) && (
-        <div className="px-4 sm:px-6 pt-4 space-y-2">
+        <div className="px-3 sm:px-6 pt-4 space-y-2">
           {error && (
             <div className="flex items-start gap-2 px-4 py-3 rounded-xl border border-red-200 bg-red-50 text-sm text-red-600">
               <Icon icon="tabler:alert-circle" className="w-4 h-4 flex-shrink-0 mt-0.5" />
@@ -447,12 +513,14 @@ export default function ManagerContractEditor() {
         </div>
       )}
 
-      <div className="p-4 sm:p-6 flex flex-col xl:flex-row gap-6">
+      <div className="p-3 sm:p-6 flex flex-col xl:flex-row gap-4 sm:gap-6">
 
-        {/* ── LEFT: basic info + document style + section nav ── */}
-        <div className="w-full xl:w-80 flex-shrink-0 space-y-4">
+        {/* ── LEFT: basic info + document style + section nav ──
+            Below xl the wrapper "dissolves" (display: contents) so its cards can be
+            ordered around the editor: info (1) → editor (2) → document style (3). */}
+        <div className="contents xl:block xl:w-80 xl:flex-shrink-0 xl:space-y-4">
 
-          <div className="bg-white rounded-2xl border border-gray-200 p-4 space-y-3">
+          <div className="order-1 bg-white rounded-2xl border border-gray-200 p-4 space-y-3">
             <div className="flex items-center justify-between">
               <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
                 {isEn ? "Basic Information" : "Grundläggande Information"}
@@ -499,7 +567,7 @@ export default function ManagerContractEditor() {
             </button>
           </div>
 
-          <fieldset disabled={isLocked} className="bg-white rounded-2xl border border-gray-200 p-4 space-y-3 disabled:opacity-60">
+          <fieldset disabled={isLocked} className="order-3 min-w-0 bg-white rounded-2xl border border-gray-200 p-4 space-y-3 disabled:opacity-60">
             <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">{isEn ? "Document Style" : "Dokumentstil"}</p>
 
             <CompanyLogoPicker
@@ -513,14 +581,14 @@ export default function ManagerContractEditor() {
               <p className="text-[11px] font-semibold text-gray-500 mb-1.5">{isEn ? "Titles / Headings" : "Titlar / Rubriker"}</p>
               <div className="space-y-1.5">
                 <select value={contract.documentStyle.headingFont} onChange={e => updateDocStyle({ headingFont: e.target.value as PdfFontValue })}
-                  className="w-full px-2 py-1.5 rounded-lg border border-gray-200 text-xs bg-white outline-none">
+                  className="w-full px-2 py-2 sm:py-1.5 rounded-lg border border-gray-200 text-base sm:text-xs bg-white outline-none">
                   {Object.entries(PDF_FONTS).map(([key, family]) => <option key={key} value={family}>{family}</option>)}
                 </select>
                 <div className="flex items-center gap-1.5">
                   <input type="color" value={contract.documentStyle.headingColor} onChange={e => updateDocStyle({ headingColor: e.target.value })}
-                    className="w-8 h-8 rounded-lg border border-gray-200 cursor-pointer p-0.5" />
+                    className="w-10 h-10 sm:w-8 sm:h-8 flex-shrink-0 rounded-lg border border-gray-200 cursor-pointer p-0.5" />
                   <select value={contract.documentStyle.headingSize} onChange={e => updateDocStyle({ headingSize: Number(e.target.value) })}
-                    className="flex-1 px-2 py-1.5 rounded-lg border border-gray-200 text-xs bg-white outline-none">
+                    className="flex-1 min-w-0 px-2 py-2 sm:py-1.5 rounded-lg border border-gray-200 text-base sm:text-xs bg-white outline-none">
                     {[11, 12, 13, 14, 16, 18, 20, 24].map(s => <option key={s} value={s}>{s}pt</option>)}
                   </select>
                 </div>
@@ -531,14 +599,14 @@ export default function ManagerContractEditor() {
               <p className="text-[11px] font-semibold text-gray-500 mb-1.5">{isEn ? "Body Text" : "Brödtext"}</p>
               <div className="space-y-1.5">
                 <select value={contract.documentStyle.bodyFont} onChange={e => updateDocStyle({ bodyFont: e.target.value as PdfFontValue })}
-                  className="w-full px-2 py-1.5 rounded-lg border border-gray-200 text-xs bg-white outline-none">
+                  className="w-full px-2 py-2 sm:py-1.5 rounded-lg border border-gray-200 text-base sm:text-xs bg-white outline-none">
                   {Object.entries(PDF_FONTS).map(([key, family]) => <option key={key} value={family}>{family}</option>)}
                 </select>
                 <div className="flex items-center gap-1.5">
                   <input type="color" value={contract.documentStyle.bodyColor} onChange={e => updateDocStyle({ bodyColor: e.target.value })}
-                    className="w-8 h-8 rounded-lg border border-gray-200 cursor-pointer p-0.5" />
+                    className="w-10 h-10 sm:w-8 sm:h-8 flex-shrink-0 rounded-lg border border-gray-200 cursor-pointer p-0.5" />
                   <select value={contract.documentStyle.bodySize} onChange={e => updateDocStyle({ bodySize: Number(e.target.value) })}
-                    className="flex-1 px-2 py-1.5 rounded-lg border border-gray-200 text-xs bg-white outline-none">
+                    className="flex-1 min-w-0 px-2 py-2 sm:py-1.5 rounded-lg border border-gray-200 text-base sm:text-xs bg-white outline-none">
                     {[8, 9, 10, 11, 12, 14].map(s => <option key={s} value={s}>{s}pt</option>)}
                   </select>
                 </div>
@@ -552,7 +620,8 @@ export default function ManagerContractEditor() {
             </p>
           </fieldset>
 
-          <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
+          {/* Full section list — desktop only (phones use the picker above the editor) */}
+          <div className="hidden xl:block bg-white rounded-2xl border border-gray-200 overflow-hidden">
             <div className="px-4 pt-4 pb-2">
               <div className="flex items-center justify-between mb-1.5">
                 <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">{isEn ? "Agreement Sections" : "Avtalsavsnitt"}</p>
@@ -567,7 +636,7 @@ export default function ManagerContractEditor() {
                 const filled = isSectionFilled(contract.sections[key])
                 const active = activeSection === key
                 return (
-                  <button key={key} onClick={() => setActiveSection(key)}
+                  <button key={key} onClick={() => goToSection(key)}
                     className={clsx("w-full flex items-center gap-2 px-4 py-2.5 text-left text-xs font-medium transition-colors border-l-2",
                       active ? "border-blue-800 bg-blue-50/60 text-blue-900" : "border-transparent text-gray-600 hover:bg-gray-50")}>
                     <Icon icon={filled ? "tabler:circle-check-filled" : "tabler:circle"} className={clsx("w-3.5 h-3.5 flex-shrink-0", filled ? "text-green-500" : "text-gray-300")} />
@@ -580,17 +649,38 @@ export default function ManagerContractEditor() {
         </div>
 
         {/* ── CENTER: active section rich text editor ── */}
-        <div className="flex-1 min-w-0 space-y-4">
-          <div className="bg-white rounded-2xl border border-gray-200 p-5">
-            <div className="flex items-center justify-between mb-1">
-              <h2 className="text-base font-bold text-gray-800">{sectionLabel(activeSection)}</h2>
-              <span className="text-xs text-gray-400">
+        <div className="order-2 flex-1 min-w-0 space-y-4">
+          <div ref={editorCardRef} className="scroll-mt-[190px] sm:scroll-mt-[150px] lg:scroll-mt-24 bg-white rounded-2xl border border-gray-200 p-4 sm:p-5">
+            {/* Section picker + progress — phones / tablets */}
+            <div className="xl:hidden mb-4 pb-4 border-b border-gray-100">
+              <div className="flex items-center justify-between mb-1.5">
+                <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">{isEn ? "Agreement Sections" : "Avtalsavsnitt"}</p>
+                <span className="text-[11px] text-gray-400">{filledCount}/{CONTRACT_SECTION_ORDER.length}</span>
+              </div>
+              <div className="h-1.5 rounded-full bg-gray-100 overflow-hidden mb-3">
+                <div className="h-full rounded-full transition-all" style={{ width: `${progressPct}%`, backgroundColor: NAVY }} />
+              </div>
+              <select value={activeSection} onChange={e => goToSection(e.target.value as SectionKey)}
+                aria-label={isEn ? "Choose section" : "Välj avsnitt"}
+                className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-base sm:text-sm bg-white outline-none focus:ring-2 focus:ring-blue-100">
+                {CONTRACT_SECTION_ORDER.map((key, i) => (
+                  <option key={key} value={key}>
+                    {`${i + 1}. ${sectionLabel(key)}${isSectionFilled(contract.sections[key]) ? " ✓" : ""}`}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-start justify-between gap-3 mb-1">
+              <h2 className="text-base font-bold text-gray-800 min-w-0 break-words">{sectionLabel(activeSection)}</h2>
+              <span className="text-xs text-gray-400 flex-shrink-0 mt-0.5">
                 {CONTRACT_SECTION_ORDER.indexOf(activeSection) + 1} / {CONTRACT_SECTION_ORDER.length}
               </span>
             </div>
             <p className="text-xs text-gray-400 mb-3">{isEn ? meta.hintEn : meta.hintSv}</p>
 
-            <div className={clsx(isLocked && "pointer-events-none opacity-70")} aria-disabled={isLocked}>
+            {/* min-w-0 + overflow-x-auto: a wide editor toolbar scrolls instead of stretching the page */}
+            <div className={clsx("min-w-0 max-w-full overflow-x-auto", isLocked && "pointer-events-none opacity-70")} aria-disabled={isLocked}>
               <RichTextEditor
                 key={`${contract.id || "new"}-${activeSection}-${contentVersion}`}
                 value={contract.sections[activeSection]}
@@ -608,19 +698,19 @@ export default function ManagerContractEditor() {
               <button
                 onClick={() => {
                   const idx = CONTRACT_SECTION_ORDER.indexOf(activeSection)
-                  if (idx > 0) setActiveSection(CONTRACT_SECTION_ORDER[idx - 1]!)
+                  if (idx > 0) goToSection(CONTRACT_SECTION_ORDER[idx - 1]!)
                 }}
                 disabled={CONTRACT_SECTION_ORDER.indexOf(activeSection) === 0}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-30 disabled:cursor-not-allowed">
+                className="flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg text-xs font-medium text-gray-500 hover:bg-gray-50 disabled:opacity-30 disabled:cursor-not-allowed">
                 <Icon icon="tabler:chevron-left" className="w-3.5 h-3.5" /> {isEn ? "Previous" : "Föregående"}
               </button>
               <button
                 onClick={() => {
                   const idx = CONTRACT_SECTION_ORDER.indexOf(activeSection)
-                  if (idx < CONTRACT_SECTION_ORDER.length - 1) setActiveSection(CONTRACT_SECTION_ORDER[idx + 1]!)
+                  if (idx < CONTRACT_SECTION_ORDER.length - 1) goToSection(CONTRACT_SECTION_ORDER[idx + 1]!)
                 }}
                 disabled={CONTRACT_SECTION_ORDER.indexOf(activeSection) === CONTRACT_SECTION_ORDER.length - 1}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-white disabled:opacity-30 disabled:cursor-not-allowed"
+                className="flex items-center gap-1.5 px-4 py-2 sm:px-3 sm:py-1.5 rounded-lg text-xs font-medium text-white disabled:opacity-30 disabled:cursor-not-allowed"
                 style={{ backgroundColor: NAVY }}>
                 {isEn ? "Next" : "Nästa"} <Icon icon="tabler:chevron-right" className="w-3.5 h-3.5" />
               </button>

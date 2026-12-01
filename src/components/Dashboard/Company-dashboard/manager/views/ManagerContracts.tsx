@@ -1,4 +1,6 @@
 "use client"
+// RESPONSIVE: less outer spacing on phones, 16px text in inputs on phones (no iPhone zoom),
+// dialogs scroll when the keyboard is open, card buttons don't squeeze their labels.
 
 import type React from "react"
 import { useState, useMemo, useEffect, useCallback } from "react"
@@ -95,7 +97,7 @@ const RenewExtendDialog: React.FC<{
   const isRenew = mode === "renew"
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={!busy ? onClose : undefined} />
       <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-gray-100">
         <div className="px-6 py-5 border-b border-gray-100 flex items-center gap-3">
@@ -119,13 +121,13 @@ const RenewExtendDialog: React.FC<{
           <div>
             <label className="block text-xs font-medium text-gray-600 mb-1.5">{isEn ? "New End Date" : "Nytt Slutdatum"}</label>
             <input type="date" value={newEndDate} onChange={e => setNewEndDate(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm outline-none focus:ring-2 focus:ring-blue-100" />
+              className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-base sm:text-sm outline-none focus:ring-2 focus:ring-blue-100" />
           </div>
           <div>
             <label className="block text-xs font-medium text-gray-600 mb-1.5">{isEn ? "Note (optional)" : "Anteckning (valfritt)"}</label>
             <textarea value={note} onChange={e => setNote(e.target.value)} rows={2}
               placeholder={isEn ? "Reason for renewal / extension…" : "Anledning till förnyelse / förlängning…"}
-              className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm resize-none outline-none focus:ring-2 focus:ring-blue-100" />
+              className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-base sm:text-sm resize-none outline-none focus:ring-2 focus:ring-blue-100" />
           </div>
         </div>
         <div className="flex items-center justify-end gap-3 px-6 py-4 bg-gray-50 border-t border-gray-100">
@@ -155,7 +157,7 @@ const TerminateDialog: React.FC<{
 }> = ({ contract, isEn, busy, onClose, onConfirm }) => {
   const [note, setNote] = useState("")
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={!busy ? onClose : undefined} />
       <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-gray-100">
         <div className="px-6 py-5 border-b border-red-100 bg-red-50/50 flex items-center gap-3">
@@ -173,7 +175,7 @@ const TerminateDialog: React.FC<{
           </p>
           <textarea value={note} onChange={e => setNote(e.target.value)} rows={2}
             placeholder={isEn ? "Reason for termination…" : "Anledning till avslut…"}
-            className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm resize-none outline-none focus:ring-2 focus:ring-red-100" />
+            className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-base sm:text-sm resize-none outline-none focus:ring-2 focus:ring-red-100" />
         </div>
         <div className="flex items-center justify-end gap-3 px-6 py-4 bg-gray-50 border-t border-gray-100">
           <button onClick={onClose} disabled={busy}
@@ -200,7 +202,7 @@ const DeleteDraftDialog: React.FC<{
   onClose: () => void
   onConfirm: () => void
 }> = ({ contract, isEn, busy, onClose, onConfirm }) => (
-  <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+  <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3 sm:p-4 overflow-y-auto">
     <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={!busy ? onClose : undefined} />
     <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden border border-gray-100">
       <div className="px-6 py-5 border-b border-red-100 bg-red-50/50 flex items-center gap-3">
@@ -332,7 +334,7 @@ const ContractCard: React.FC<{
         )}
       </div>
 
-      <div className="px-5 pb-4 flex items-center gap-2">
+      <div className="px-4 sm:px-5 pb-4 flex items-center gap-2 min-w-0">
         {status === "draft" && (
           <>
             <button onClick={onOpen}
@@ -666,7 +668,7 @@ export default function ManagerContracts() {
   const STATUS_TABS: (ContractStatus | "all")[] = ["all", "draft", "pending_signature", "pending_manager_signature", "active", "expiring_soon", "expired", "terminated"]
 
   return (
-    <div className="p-4 sm:p-6 m-2 sm:m-4">
+    <div className="p-3 sm:p-6 m-0 sm:m-4">
 
       {/* Header */}
       <div className="mb-6">
@@ -777,7 +779,7 @@ export default function ManagerContracts() {
           <Icon icon="tabler:search" className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
           <input type="text" value={search} onChange={e => setSearch(e.target.value)}
             placeholder={isEn ? "Search contracts or employees…" : "Sök kontrakt eller medarbetare…"}
-            className="w-full pl-9 pr-9 py-2.5 rounded-xl border border-gray-200 text-sm bg-white outline-none focus:ring-2 focus:ring-blue-200 transition-all" />
+            className="w-full pl-9 pr-9 py-2.5 rounded-xl border border-gray-200 text-base sm:text-sm bg-white outline-none focus:ring-2 focus:ring-blue-200 transition-all" />
           {search && (
             <button onClick={() => setSearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
               <Icon icon="tabler:x" className="w-4 h-4" />
@@ -785,11 +787,11 @@ export default function ManagerContracts() {
           )}
         </div>
         <select value={filterEmp} onChange={e => setFilterEmp(e.target.value)}
-          className="px-3 py-2.5 rounded-xl border border-gray-200 text-sm bg-white text-gray-600 outline-none cursor-pointer">
+          className="w-full sm:w-auto px-3 py-2.5 rounded-xl border border-gray-200 text-base sm:text-sm bg-white text-gray-600 outline-none cursor-pointer">
           <option value="">{isEn ? "All employees" : "Alla medarbetare"}</option>
           {employees.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
         </select>
-        <div className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-gray-100 bg-white text-xs text-gray-500 whitespace-nowrap">
+        <div className="hidden sm:flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-gray-100 bg-white text-xs text-gray-500 whitespace-nowrap">
           <Icon icon="tabler:file-text" className="w-3.5 h-3.5 text-gray-400" />
           {isEn ? `${filtered.length} of ${contracts.length}` : `${filtered.length} av ${contracts.length}`}
         </div>

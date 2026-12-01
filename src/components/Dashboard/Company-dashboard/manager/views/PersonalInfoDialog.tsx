@@ -5,6 +5,13 @@
 //                 Missing required fields get a red border + pink background (and a
 //                 "Required" hint) after "Save Information", or right away when opened
 //                 because "Send for Signature" was blocked. The first one is scrolled into view.
+//   Employer fields are filled in automatically from the settings
+//   (GET /api/company/managers/contract-employer — in the business-admin dashboard the
+//   bridge sends it to the admin route): company name, org. number and address from
+//   Settings → Company; contact person = the manager (employee contracts) or the
+//   business admin (manager contracts). Only EMPTY fields are filled — nothing typed is replaced.
+//   Choosing the employee / manager also fills in their personal number (personnummer)
+//   from their settings, together with name, address and title.
 // ══════════════════════════════════════════════════════════════════════
 
 import type React from "react"
@@ -128,6 +135,33 @@ export default function PersonalInfoDialog({ isEn, initial, onClose, onSave, hig
   const [prefilling, setPrefilling] = useState(false)
   const [prefilledFromProfile, setPrefilledFromProfile] = useState(false)
   const latestPickRef = useRef<string>("")
+  /** Employer fields that were filled in from the settings (shown with a small note). */
+  const [employerFromSettings, setEmployerFromSettings] = useState(false)
+  const formRef = useRef(form)
+  formRef.current = form
+
+  /* ── Employer: fill the empty fields from the settings ── */
+  useEffect(() => {
+    let cancelled = false
+    fetch("/api/company/managers/contract-employer", { credentials: "include", cache: "no-store" })
+      .then(res => (res.ok ? res.json() : null))
+      .then(body => {
+        const d = body?.data as Partial<Record<"companyName" | "orgNumber" | "companyAddress" | "contactPerson", string>> | undefined
+        if (cancelled || !d) return
+        // Which fields are still empty right now (and have a value in the settings)?
+        const keys = (["companyName", "orgNumber", "companyAddress", "contactPerson"] as const)
+          .filter(k => !formRef.current[k]?.trim() && d[k]?.trim())
+        if (!keys.length) return
+        setForm(prev => {
+          const next = { ...prev }
+          for (const k of keys) if (!prev[k]?.trim()) next[k] = d[k]!.trim()
+          return next
+        })
+        setEmployerFromSettings(true)
+      })
+      .catch(() => { /* the fields can still be typed in */ })
+    return () => { cancelled = true }
+  }, [])
 
   const set = <K extends keyof PersonalInfoFormData>(key: K, value: PersonalInfoFormData[K]) => {
     setForm(prev => ({ ...prev, [key]: value }))
@@ -175,6 +209,7 @@ export default function PersonalInfoDialog({ isEn, initial, onClose, onSave, hig
       const address: string = pi?.homeAddress || ed?.homeAddress || ""
       const jobTitle: string = hr?.employmentInfo?.jobTitle || ed?.presentTitle || pi?.title || ""
       const office: string = ed?.officeLocation || ""
+      const personalNumber: string = pi?.personalNumber || hr?.personalNumber || ""
 
       // Only fill fields that are still empty — never overwrite what the manager typed.
       setForm(prev => {
@@ -186,6 +221,7 @@ export default function PersonalInfoDialog({ isEn, initial, onClose, onSave, hig
           employeeInitials: initials(resolvedName),
           employeeTitle: prev.employeeTitle?.trim() ? prev.employeeTitle : jobTitle,
           employeeAddress: prev.employeeAddress?.trim() ? prev.employeeAddress : address,
+          personalNumber: prev.personalNumber?.trim() ? prev.personalNumber : personalNumber,
           positionTitle: prev.positionTitle?.trim() ? prev.positionTitle : jobTitle,
           workplace: prev.workplace?.trim() ? prev.workplace : office,
         }
@@ -305,6 +341,14 @@ export default function PersonalInfoDialog({ isEn, initial, onClose, onSave, hig
               <Icon icon="tabler:building" className="w-3.5 h-3.5" />
               {isEn ? "Employer" : "Arbetsgivare"}
             </div>
+            {employerFromSettings && (
+              <p className="sm:col-span-2 -mt-1 flex items-center gap-1 text-[11px] text-green-600">
+                <Icon icon="tabler:check" className="w-3 h-3 flex-shrink-0" />
+                {isEn
+                  ? "Filled in from your company settings — you can change it here for this contract."
+                  : "Ifyllt från företagsinställningarna — du kan ändra det här för just detta kontrakt."}
+              </p>
+            )}
             <div>
               <FieldLabel label={isEn ? "Company Name" : "Företagsnamn"} required invalid={isInvalid("companyName")} />
               <input type="text" value={form.companyName} onChange={e => set("companyName", e.target.value)} data-field="companyName" aria-invalid={isInvalid("companyName")} className={inputClass("companyName")} />

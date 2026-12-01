@@ -1,4 +1,6 @@
+// FILE LOCATION:  src/collections/PersonalInformation.ts   (REPLACE) — new: personalNumber (personnummer)
 import type { CollectionConfig } from 'payload'
+import { validatePersonalNumberField } from '@/utils/personalNumbers'
 
 export type ProfileImage = {
   uploadImage?:
@@ -143,6 +145,17 @@ const PersonalInformation: CollectionConfig = {
       name: 'homeAddress',
       label: 'Home Address',
       type: 'text',
+    },
+    // Personnummer — filled in by employees connected to a manager (My account → General),
+    // and used by the manager's contract form (hr-info). Format: YYYYMMDD-XXXX.
+    {
+      name: 'personalNumber',
+      label: 'Personal Number',
+      type: 'text',
+      validate: validatePersonalNumberField,
+      admin: {
+        description: 'Personnummer (YYYYMMDD-XXXX) — used in employment contracts.',
+      },
     },
     {
       name: 'phoneNumber',

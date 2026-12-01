@@ -1,12 +1,3 @@
-// ══════════════════════════════════════════════════════════════════════
-// FILE LOCATION:  src/app/api/company/admin/manager-contracts/recipients/[id]/hr-info/route.ts   (NEW)
-// URL:            GET  /api/company/admin/manager-contracts/recipients/:id/hr-info
-// WHAT IT DOES:   Pre-fills the contract's "employee" part (name, address, title, phone)
-//                 and the interview booking (name, phone, title)
-//                 for one of the admin's managers — same shape as the manager's
-//                 /employees/:id/hr-info so the contract form works unchanged.
-// ══════════════════════════════════════════════════════════════════════
-
 import { NextRequest, NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import config from '@payload-config'
@@ -48,6 +39,7 @@ export async function GET(req: NextRequest, { params }: Ctx) {
           homeAddress: info?.homeAddress || pi?.homeAddress || '',
           title: info?.jobTitle || pi?.title || '',
           phone: info?.phone || info?.mobilePhone || pi?.phoneNumber || '',
+          personalNumber: info?.personalNumber || pi?.personalNumber || '',
         },
         employmentDetails: null,
         hrInfo: { employmentInfo: { jobTitle: info?.jobTitle || '' } },

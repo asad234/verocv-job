@@ -1,7 +1,8 @@
 'use client'
 
 // ══════════════════════════════════════════════════════════════════════
-// FILE LOCATION:  src/utils/adminContractsBridge.ts   (NEW — client only)
+// FILE LOCATION:  src/utils/adminContractsBridge.ts   (REPLACE — client only)
+// CHANGE:         + contract-employer (the Employer block of a contract, from your settings)
 // WHAT IT DOES:   Lets the business admin use the manager's contract AND interview
 //                 pages (ManagerContracts, ManagerContractEditor, ManagerContractTemplates,
 //                 signing, PDFs, ManagerInterviews + booking + drawer + Google Calendar)
@@ -13,6 +14,7 @@
 //     /api/company/managers/employee-contracts/…  →  /api/company/admin/manager-contracts/…
 //     /api/company/managers/contract-templates/…  →  /api/company/admin/contract-templates/…
 //     /api/company/managers/company-logo          →  /api/company/admin/manager-contracts/company-logo
+//     /api/company/managers/contract-employer     →  /api/company/admin/manager-contracts/contract-employer
 //     /api/company/managers/employees             →  /api/company/admin/manager-contracts/recipients
 //                                                    (the person picker lists YOUR MANAGERS)
 //     /api/company/managers/employees/:id/hr-info →  …/recipients/:id/hr-info   (pre-fill)
@@ -39,6 +41,7 @@ const RULES: [RegExp, string][] = [
     '/api/company/admin/contract-templates',
   ],
   [/^\/api\/company\/managers\/company-logo(?=$|[?#])/, `${ADMIN}/company-logo`],
+  [/^\/api\/company\/managers\/contract-employer(?=$|[?#])/, `${ADMIN}/contract-employer`],
   [
     /^\/api\/company\/managers\/employees\/([^/?#]+)\/hr-info(?=$|[?#])/,
     `${ADMIN}/recipients/$1/hr-info`,

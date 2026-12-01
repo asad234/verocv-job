@@ -1,4 +1,7 @@
 "use client"
+// FILE LOCATION:  src/components/Dashboard/Company-dashboard/manager/views/ManagerSettings.tsx   (REPLACE)
+// CHANGE:         Allmänt → new "Personnummer" field (digits only, YYYYMMDD-XXXX). It's used to
+//                 fill in your employment contract when your business admin chooses you.
 
 import type React from "react"
 import { useState, useRef, useEffect } from "react"
@@ -10,6 +13,7 @@ import ChangePasswordForm from "@/components/shared/ChangePasswordForm"
 import DelegationSettings from "@/components/Dashboard/Company-dashboard/manager/delegation/DelegationSettings"
 import PhoneInput from "@/components/shared/PhoneInput"
 import { isValidPhone, sanitizePhone } from "@/utils/phone"
+import { cleanPersonalNumber, isValidPersonalNumber } from "@/utils/personalNumbers"
 import { IMAGE_ACCEPT, imageProblem } from "@/utils/imageRules"
 
 /* ─── Constants ─── */
@@ -189,6 +193,7 @@ const ManagerSettings: React.FC = () => {
     mobilePhone: "",
     jobTitle: "",
     homeAddress: "",
+    personalNumber: "",
     gender: "other" as "male" | "female",
     professionalBio: "",
   })
@@ -241,6 +246,7 @@ const ManagerSettings: React.FC = () => {
           mobilePhone: sanitizePhone(data?.mobilePhone ?? ""),
           jobTitle: data?.jobTitle ?? "",
           homeAddress: data?.homeAddress ?? "",
+          personalNumber: data?.personalNumber ?? "",
           gender: data?.gender ?? "other",
           professionalBio: data?.professionalBio ?? "",
         })
@@ -494,6 +500,19 @@ const ManagerSettings: React.FC = () => {
                         <input type="text" value={general.homeAddress} onChange={e => setGeneral(g => ({ ...g, homeAddress: e.target.value }))} className={clsx(inputCls, "pl-9")} disabled={loading} />
                       </div>
                     </Field>
+                    <Field label={isEn ? "Personal number" : "Personnummer"}
+                      hint={badPhones.includes("personalNumber")
+                        ? (isEn ? "Use the format YYYYMMDD-XXXX" : "Använd formatet ÅÅÅÅMMDD-XXXX")
+                        : (isEn ? "Used in your employment contract. Only you and your business admin can see it." : "Används i ditt anställningsavtal. Syns bara för dig och din företagsadmin.")}>
+                      <div className="relative">
+                        <Icon icon="tabler:id" className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                        <input type="text" inputMode="numeric" autoComplete="off" value={general.personalNumber}
+                          onChange={e => { fixPhone("personalNumber"); setGeneral(g => ({ ...g, personalNumber: cleanPersonalNumber(e.target.value) })) }}
+                          aria-invalid={badPhones.includes("personalNumber") || undefined}
+                          className={clsx(inputCls, "pl-9", badPhones.includes("personalNumber") && "!border-red-400 !bg-red-50")}
+                          placeholder={isEn ? "YYYYMMDD-XXXX" : "ÅÅÅÅMMDD-XXXX"} disabled={loading} />
+                      </div>
+                    </Field>
                     <Field label={isEn ? "Gender" : "Kön"}>
                       <div className="flex gap-4 h-full items-center px-1">
                         <label className="flex items-center gap-2 cursor-pointer">
@@ -546,7 +565,12 @@ const ManagerSettings: React.FC = () => {
                   <SaveBtn label={isEn ? "Save changes" : "Spara ändringar"} disabled={loading} onClick={() => {
                     const bad = ([["phone", general.phone], ["mobilePhone", general.mobilePhone], ["emergencyPhone", emergencyContact.phoneNumber]] as const)
                       .filter(([, v]) => !isValidPhone(v)).map(([k]) => k)
-                    setBadPhones(bad)
+                    const badPn = !isValidPersonalNumber(general.personalNumber)
+                    setBadPhones(badPn ? [...bad, "personalNumber"] : bad)
+                    if (badPn && !bad.length) {
+                      show(isEn ? "Check the personal number — YYYYMMDD-XXXX." : "Kontrollera personnumret — ÅÅÅÅMMDD-XXXX.", "error")
+                      return
+                    }
                     if (bad.length) {
                       show(isEn ? "Check the phone numbers — 6 to 15 digits only, may start with +." : "Kontrollera telefonnumren — endast 6 till 15 siffror, får börja med +.", "error")
                       return
@@ -561,6 +585,7 @@ const ManagerSettings: React.FC = () => {
                         mobilePhone: general.mobilePhone,
                         jobTitle: general.jobTitle,
                         homeAddress: general.homeAddress,
+                        personalNumber: general.personalNumber,
                         gender: general.gender,
                         professionalBio: general.professionalBio,
                         emergencyContact,

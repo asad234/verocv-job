@@ -479,6 +479,10 @@ export interface PersonalInformation {
    */
   profileReminderSentAt?: string | null;
   homeAddress?: string | null;
+  /**
+   * Personnummer (YYYYMMDD-XXXX) — used in employment contracts.
+   */
+  personalNumber?: string | null;
   phoneNumber?: string | null;
   workPhoneNumber?: string | null;
   dateOfBirth?: string | null;
@@ -605,6 +609,7 @@ export interface ManagerInfo {
   mobilePhone?: string | null;
   jobTitle?: string | null;
   homeAddress?: string | null;
+  personalNumber?: string | null;
   gender?: ('male' | 'female') | null;
   professionalBio?: string | null;
   avatar?: {
@@ -1774,6 +1779,7 @@ export interface PersonalInformationSelect<T extends boolean = true> {
   profileReminderSent?: T;
   profileReminderSentAt?: T;
   homeAddress?: T;
+  personalNumber?: T;
   phoneNumber?: T;
   workPhoneNumber?: T;
   dateOfBirth?: T;
@@ -1876,6 +1882,7 @@ export interface ManagerInfoSelect<T extends boolean = true> {
   mobilePhone?: T;
   jobTitle?: T;
   homeAddress?: T;
+  personalNumber?: T;
   gender?: T;
   professionalBio?: T;
   avatar?:
