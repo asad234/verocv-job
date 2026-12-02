@@ -1,4 +1,6 @@
 "use client"
+// CHANGE: Profile image tab → MyProfilePhoto: upload / remove, saved straight away
+//         (POST /api/user/profile-photo) — the same way as the manager and business-admin photo.
 // CHANGE: General → "Personnummer" — shown ONLY to employees connected to a manager
 //         (accepted invitation). Digits only (YYYYMMDD-XXXX); your manager's contract
 //         form fills it in when they choose you. Saved on personal-information.personalNumber.
@@ -19,7 +21,7 @@ import UnderDevelopmentBanner from "@/components/Common/underDevelopment"
 import { useDashboardTranslations } from "@/hooks/useDashboardTranslation"
 import { Slider } from "@/components/ui/slider"
 import { ZoomIn, ZoomOut, Move } from "lucide-react"
-import ProfileImageSelector from "@/components/onboarding/ProfileImagePickerModal"
+import MyProfilePhoto from "@/components/shared/MyProfilePhoto"
 import RevokeAccessDialog from "@/components/shared/Revokeaccessdialog"
 import { notifyManagerAccessChanged, useManagerAccess } from "@/hooks/useManagerAccess"
 import ChangePasswordForm from "@/components/shared/ChangePasswordForm"
@@ -1267,26 +1269,17 @@ const MyAccount = () => {
 
             {/* Profile Images Tab */}
             {activeTab === "images" && (
-              <ProfileImageSelector
-                mode="inline"
-                personalInformation={personalInfo}
-                value={
-                  // Convert string to object
-                  typeof profileImage === 'string'
-                    ? {
-                      uploadImage: profileImage?.includes('/media/') ? profileImage.split('/').pop() : null,
-                      staticImage: !profileImage?.includes('/media/') ? profileImage : null
-                    }
-                    : profileImage || { uploadImage: null, staticImage: null }
-                }
-                onChange={(newValue) => {
-                  // Convert object back to string if needed
-                  if (newValue?.uploadImage) {
-                    setProfileImage(`${process.env.NEXT_PUBLIC_SERVER_URL}/api/media/file/${newValue.uploadImage}`)
-                  } else if (newValue?.staticImage) {
-                    setProfileImage(newValue.staticImage)
-                  } else {
-                    setProfileImage(null)
+              <MyProfilePhoto
+                name={`${formData.firstName ?? ""} ${formData.lastName ?? ""}`.trim() || session?.user?.name || ""}
+                language={language === "en" ? "en" : "sv"}
+                onChange={(url) => {
+                  setProfileImage(url)
+                  // Keep the saved profile in step, so other places that show the photo update too.
+                  if (personalInfo) {
+                    setPersonalInfo({
+                      ...personalInfo,
+                      profileImage: { uploadImage: null, staticImage: url },
+                    } as PersonalInformation)
                   }
                 }}
               />

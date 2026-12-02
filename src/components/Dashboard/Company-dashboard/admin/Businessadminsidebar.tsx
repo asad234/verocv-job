@@ -1,6 +1,7 @@
 "use client"
 // FILE LOCATION:  src/components/Dashboard/Company-dashboard/admin/Businessadminsidebar.tsx   (REPLACE)
 // CHANGE:         New "Organisation" item (after Employees) → the company as a tree.
+//                 Clicking the logo opens the dashboard home.
 
 import type React from "react"
 import { useState, useRef, useEffect } from "react"
@@ -75,7 +76,6 @@ const BusinessAdminSidebar: React.FC<BusinessAdminSidebarProps> = ({
     { id: "employees", label: t.employees, icon: "tabler:user-circle", view: "employees" },
     // Who works here and who leads whom — the company as a tree
     { id: "organization", label: language === "en" ? "Organization" : "Organisation", icon: "tabler:sitemap", view: "organization" },
-    { id: "feature_request", label: t.featureRequestTitle, icon: "tabler:bulb", view: "feature_request" },
     {
       // Others → Interviews, Reports, Chats (same as the manager sidebar)
       id: "others", label: t.others, icon: "tabler:category",
@@ -85,6 +85,7 @@ const BusinessAdminSidebar: React.FC<BusinessAdminSidebarProps> = ({
         { kind: "view", view: "chat", label: t.chats, badge: unread },
       ],
     },
+    { id: "feature_request", label: t.featureRequestTitle, icon: "tabler:bulb", view: "feature_request" },
     {
       id: "settings", label: t.settings, icon: "tabler:settings",
       subItems: [
@@ -162,7 +163,10 @@ const BusinessAdminSidebar: React.FC<BusinessAdminSidebarProps> = ({
       {/* Logo */}
       <div className={clsx("p-4 flex items-center flex-shrink-0 border-b border-gray-100",
         isCollapsed ? "sm:justify-center" : "sm:justify-between", "justify-between")}>
-        <div className="flex items-center gap-2">
+        {/* Logo → Home (dashboard) */}
+        <button type="button" onClick={() => switchView("home")}
+          aria-label={language === "en" ? "Go to home" : "Gå till startsidan"}
+          className="flex items-center gap-2 rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-300">
           <Image src="/logo/logovero.svg" alt="VeroCV" width={310} height={150}
             className={clsx("object-contain", isCollapsed ? "w-8" : "w-28")} />
           {!isCollapsed && (
@@ -171,7 +175,7 @@ const BusinessAdminSidebar: React.FC<BusinessAdminSidebarProps> = ({
               {t.businessAdmin}
             </span>
           )}
-        </div>
+        </button>
         <button onClick={() => setOpen(false)} className="sm:hidden text-gray-500 hover:text-gray-700 p-2 -mr-2" aria-label="Close sidebar">
           <Icon icon="tabler:x" className="w-6 h-6" />
         </button>

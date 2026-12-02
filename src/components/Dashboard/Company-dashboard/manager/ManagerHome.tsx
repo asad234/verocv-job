@@ -3,13 +3,12 @@
 // FILE LOCATION:  src/components/Dashboard/Company-dashboard/manager/ManagerHome.tsx   (REPLACE — same folder as ManagerDashboardContext)
 // WHAT IT DOES:   Manager → Dashboard → Home.
 //   Left:  • My team    — every employee: contract status, CVs (+ last updated), portfolio;
-//                         the ones needing something first (replaces "Snabbåtgärder")
-//          • Employee administration (unchanged)
-//   Right (NEW — replaces "Consulting requests" and "Recently updated CVs"):
-//     • Today      — my status today + team numbers (employees, invitations, contracts, interviews)
-//     • To do      — contracts to sign / countersign, interviews without an outcome, contracts
-//                    ending soon, waiting contracts / invitations, answers to my days-off requests
-//     • Interviews — the next 7 days (incl. interviews my business admin booked with me)
+//                         the ones needing something first
+//          • To do      — contracts to sign / countersign, interviews without an outcome, contracts
+//                         ending soon, waiting contracts / invitations, answers to my days-off requests
+//                         (replaces "Employee administration" — invitations are under Invitations)
+//   Right: • Today      — my status today + team numbers (employees, invitations, contracts, interviews)
+//          • Interviews — the next 7 days (incl. interviews my business admin booked with me)
 // API:            GET /api/company/managers/home
 // ══════════════════════════════════════════════════════════════════════
 
@@ -23,33 +22,9 @@ import type { ManagerView } from "./ManagerDashboardContext"
 import { DAY_KIND_STYLE, TYPE_LABELS, type TimeOffType } from "@/utils/managerAvailability"
 import type { HomeInterview, HomeMember, HomeTodo, ManagerHomeData, MemberContract } from "@/utils/managerHome"
 
-/* ─── Types ─── */
-type InvitationStatus = "pending" | "accepted" | "declined"
-
-interface EmployeeInvitationRow {
-  id: string
-  employeeEmail: string
-  employeeName: string
-  status: InvitationStatus
-  createdAt: string
-}
-
-
 /* ─── Constants ─── */
 const NAVY = "rgb(5,22,80)"
 const NAVY_LIGHTER = "rgb(239,246,255)"
-
-const statusStyles: Record<InvitationStatus, { bg: string; text: string; border: string; dot: string }> = {
-  accepted: { bg: "rgb(240,253,244)", text: "rgb(22,101,52)", border: "rgb(187,247,208)", dot: "rgb(34,197,94)" },
-  declined: { bg: "rgb(254,242,242)", text: "rgb(153,27,27)", border: "rgb(254,202,202)", dot: "rgb(239,68,68)" },
-  pending: { bg: "rgb(255,251,235)", text: "rgb(146,64,14)", border: "rgb(253,230,138)", dot: "rgb(245,158,11)" },
-}
-
-const statusFallbackLabel: Record<InvitationStatus, string> = {
-  accepted: "Accepted",
-  declined: "Declined",
-  pending: "Pending",
-}
 
 /* ─── Shared sub-components ─── */
 const Card: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className }) => (
@@ -73,24 +48,8 @@ const ManagerHome: React.FC = () => {
   const lang: Lang = language === "en" ? "en" : "sv"
   const hx = HX[lang]
 
-  const [invitations, setInvitations] = useState<EmployeeInvitationRow[]>([])
-  const [loadingInvitations, setLoadingInvitations] = useState(true)
-
   const [home, setHome] = useState<ManagerHomeData | null>(null)
   const [homeError, setHomeError] = useState(false)
-
-  useEffect(() => {
-    let cancelled = false
-    fetch("/api/company/managers/invitations")
-      .then(async (res) => {
-        if (!res.ok) throw new Error()
-        const body = await res.json()
-        if (!cancelled) setInvitations((body.data ?? []).slice(0, 5))
-      })
-      .catch(() => { })
-      .finally(() => { if (!cancelled) setLoadingInvitations(false) })
-    return () => { cancelled = true }
-  }, [])
 
   const loadHome = useCallback(() => {
     fetch("/api/company/managers/home", { cache: "no-store" })
@@ -153,12 +112,6 @@ const ManagerHome: React.FC = () => {
     }
   }
 
-  const initials = (name: string, email: string) => {
-    const source = name?.trim() || email
-    const parts = source.split(" ")
-    return parts.length > 1 ? `${parts[0]?.[0] ?? ""}${parts[1]?.[0] ?? ""}`.toUpperCase() : source.slice(0, 2).toUpperCase()
-  }
-
   return (
     <div className="p-4 sm:p-6 m-2 sm:m-4 min-h-screen">
 
@@ -178,70 +131,17 @@ const ManagerHome: React.FC = () => {
             onContract={(id) => { setSelectedContractId(id); setView("contracts") }}
             onChat={(id) => openChat(id)} />
 
-          {/* Employee Administration — real invitations, no fake role/status editing */}
-          <Card>
-            <CardHeader icon="tabler:users-group" title={t.employeeAdminTitle}
-              action={
-                <button onClick={() => setView("administration")}
-                  className="w-9 h-9 rounded-full flex items-center justify-center text-white transition-all hover:shadow-md hover:scale-105"
-                  style={{ backgroundColor: "rgb(20,184,166)" }}>
-                  <Icon icon="tabler:plus" className="w-5 h-5" />
-                </button>
-              }
-            />
-            <div className="grid grid-cols-12 gap-1.5 sm:gap-3 px-3 sm:px-6 py-2.5 sm:py-3 text-[9px] sm:text-xs font-semibold tracking-wide sm:tracking-widest uppercase text-gray-400 bg-gray-50/70 border-b border-gray-100">
-              <div className="col-span-6 sm:col-span-7">{t.nameCol}</div>
-              <div className="col-span-3">{t.statusCol}</div>
-              <div className="col-span-3 sm:col-span-2">{"Sent"}</div>
-            </div>
-
-            {loadingInvitations && (
-              <div className="py-10 flex items-center justify-center gap-2 text-gray-400 text-sm">
-                <div className="w-4 h-4 border-2 border-gray-300 border-t-transparent rounded-full animate-spin" />
-                Loading…
-              </div>
-            )}
-
-            {!loadingInvitations && invitations.length === 0 && (
-              <div className="py-10 text-center text-sm text-gray-400 px-4">{t.noEmployeesFound ?? "No employees invited yet."}</div>
-            )}
-
-            {!loadingInvitations && invitations.map((inv, i) => {
-              const ss = statusStyles[inv.status]
-              return (
-                <div key={inv.id} className={clsx("grid grid-cols-12 gap-1.5 sm:gap-3 px-3 sm:px-6 py-3 sm:py-4 items-center hover:bg-blue-50/20 transition-colors", i < invitations.length - 1 && "border-b border-gray-50")}>
-                  <div className="col-span-6 sm:col-span-7 flex items-center gap-2 sm:gap-3 min-w-0">
-                    <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-full flex items-center justify-center text-white text-[10px] sm:text-xs font-bold flex-shrink-0" style={{ backgroundColor: NAVY }}>
-                      {initials(inv.employeeName, inv.employeeEmail)}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-xs sm:text-sm font-medium text-gray-800 truncate">{inv.employeeName || inv.employeeEmail}</div>
-                      <div className="text-[10px] sm:text-xs text-gray-400 truncate">{inv.employeeEmail}</div>
-                    </div>
-                  </div>
-                  <div className="col-span-3">
-                    <span className="inline-flex items-center gap-1 px-1.5 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl text-[9px] sm:text-xs font-semibold border whitespace-nowrap"
-                      style={{ color: ss.text, backgroundColor: ss.bg, borderColor: ss.border }}>
-                      <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ backgroundColor: ss.dot }} />
-                      {(t[inv.status as keyof typeof t] as string) || statusFallbackLabel[inv.status]}
-                    </span>
-                  </div>
-                  <div className="col-span-3 sm:col-span-2 text-[10px] sm:text-xs text-gray-400 truncate">
-                    {new Date(inv.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
-                  </div>
-                </div>
-              )
-            })}
-
-            <div className="px-4 sm:px-6 py-4 border-t border-gray-50">
-              <button onClick={() => setView("administration")} className="flex items-center gap-2 text-sm font-medium transition-all hover:opacity-70" style={{ color: NAVY }}>
-                <div className="w-7 h-7 rounded-full flex items-center justify-center text-white text-sm flex-shrink-0" style={{ backgroundColor: "rgb(20,184,166)" }}>
-                  <Icon icon="tabler:plus" className="w-4 h-4" />
-                </div>
-                {t.addEmployee}
-              </button>
-            </div>
-          </Card>
+          {/* To do — what's waiting for you (replaces Employee administration) */}
+          {homeError && !home ? (
+            <Card className="p-8 text-center">
+              <p className="text-sm text-gray-500 mb-3">{hx.loadFailed}</p>
+              <button onClick={loadHome} className="px-4 py-2 rounded-lg text-sm text-white" style={{ backgroundColor: NAVY }}>{hx.retry}</button>
+            </Card>
+          ) : !home ? (
+            <Card className="h-64 animate-pulse"><span className="sr-only">{hx.loading}</span></Card>
+          ) : (
+            <TodoCard todos={home.todos} lang={lang} hx={hx} onOpen={openTodo} />
+          )}
         </div>
 
         {/* ── RIGHT 40% — what to see first ── */}
@@ -254,13 +154,11 @@ const ManagerHome: React.FC = () => {
           ) : !home ? (
             <>
               <Card className="h-40 animate-pulse"><span className="sr-only">{hx.loading}</span></Card>
-              <Card className="h-64 animate-pulse"><span /></Card>
               <Card className="h-56 animate-pulse"><span /></Card>
             </>
           ) : (
             <>
               <TodayCard home={home} lang={lang} hx={hx} setView={setView} />
-              <TodoCard todos={home.todos} lang={lang} hx={hx} onOpen={openTodo} />
               <InterviewsCard items={home.interviews} lang={lang} hx={hx} setView={setView} />
             </>
           )}

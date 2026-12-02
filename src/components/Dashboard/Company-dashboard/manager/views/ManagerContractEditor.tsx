@@ -34,7 +34,7 @@ const NAVY = "rgb(5,22,80)"
 
 const SECTION_META: Record<SectionKey, { en: string; sv: string; hintEn: string; hintSv: string; rows: number }> = {
   agreementTitle: { en: "Agreement Title", sv: "Avtalstitel", hintEn: "e.g. \"Fixed-term employment agreement\"", hintSv: "t.ex. \"Tidsbegränsat anställningsavtal\"", rows: 1 },
-  position: { en: "Position", sv: "Din position / Befattning", hintEn: "The employee's job title.", hintSv: "Medarbetarens befattning.", rows: 1 },
+  position: { en: "Position", sv: "Position / Befattning", hintEn: "The employee's job title.", hintSv: "Medarbetarens befattning.", rows: 1 },
   jobDuties: { en: "Job Duties", sv: "Arbetsuppgifter", hintEn: "What the employee is expected to do.", hintSv: "Vad medarbetaren förväntas göra.", rows: 4 },
   mainWorkplace: { en: "Main Workplace", sv: "Din huvudsakliga arbetsplats", hintEn: "Primary office or work location.", hintSv: "Primärt kontor eller arbetsplats.", rows: 2 },
   workingHours: { en: "Working Hours", sv: "Din arbetstid", hintEn: "Weekly hours and schedule.", hintSv: "Veckoarbetstid och schema.", rows: 2 },
@@ -624,7 +624,7 @@ export default function ManagerContractEditor() {
           <div className="hidden xl:block bg-white rounded-2xl border border-gray-200 overflow-hidden">
             <div className="px-4 pt-4 pb-2">
               <div className="flex items-center justify-between mb-1.5">
-                <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">{isEn ? "Agreement Sections" : "Avtalsavsnitt"}</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">{isEn ? "Agreement Sections" : "Anställningsavtal"}</p>
                 <span className="text-[10px] text-gray-400">{filledCount}/{CONTRACT_SECTION_ORDER.length}</span>
               </div>
               <div className="h-1.5 rounded-full bg-gray-100 overflow-hidden">
@@ -654,7 +654,7 @@ export default function ManagerContractEditor() {
             {/* Section picker + progress — phones / tablets */}
             <div className="xl:hidden mb-4 pb-4 border-b border-gray-100">
               <div className="flex items-center justify-between mb-1.5">
-                <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">{isEn ? "Agreement Sections" : "Avtalsavsnitt"}</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">{isEn ? "Agreement Sections" : "Anställningsavtal"}</p>
                 <span className="text-[11px] text-gray-400">{filledCount}/{CONTRACT_SECTION_ORDER.length}</span>
               </div>
               <div className="h-1.5 rounded-full bg-gray-100 overflow-hidden mb-3">

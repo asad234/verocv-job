@@ -69,7 +69,6 @@ const ManagerSidebar: React.FC<ManagerSidebarProps> = ({
         { kind: "view", view: "administration", label: t.employeeAdmin },
       ],
     },
-    { id: "request", label: t.featureRequest, icon: "tabler:bulb", view: "feature_request" as const },
     {
       // Others → Interviews, Reports, Chats, My contracts (grouped like Settings → Help, Account)
       id: "others", label: (t as any).others ?? (isSv ? "Övrigt" : "Others"), icon: "tabler:category",
@@ -81,6 +80,7 @@ const ManagerSidebar: React.FC<ManagerSidebarProps> = ({
         { kind: "view", view: "my_availability" as const, label: (t as any).myAvailability ?? (isSv ? "Min tillgänglighet" : "My availability"), badge: timeOffUpdates },
       ],
     },
+    { id: "request", label: t.featureRequest, icon: "tabler:bulb", view: "feature_request" as const },
     {
       id: "settings", label: t.settings, icon: "tabler:settings",
       subItems: [
@@ -151,7 +151,10 @@ const ManagerSidebar: React.FC<ManagerSidebarProps> = ({
       {/* Logo */}
       <div className={clsx("p-4 flex items-center flex-shrink-0 border-b border-gray-100",
         isCollapsed ? "sm:justify-center" : "sm:justify-between", "justify-between")}>
-        <div className="flex items-center gap-2">
+        {/* Logo → Home (dashboard) */}
+        <button type="button" onClick={() => switchView("home")}
+          aria-label={isSv ? "Gå till startsidan" : "Go to home"}
+          className="flex items-center gap-2 rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-300">
           <Image src="/logo/logovero.svg" alt="VeroCV" width={310} height={150}
             className={clsx("object-contain", isCollapsed ? "w-8" : "w-32")} />
           {!isCollapsed && (
@@ -160,7 +163,7 @@ const ManagerSidebar: React.FC<ManagerSidebarProps> = ({
               {t.manager}
             </span>
           )}
-        </div>
+        </button>
         <button onClick={() => setOpen(false)} className="sm:hidden text-gray-500 hover:text-gray-700 p-2 -mr-2" aria-label="Close sidebar">
           <Icon icon="tabler:x" className="w-6 h-6" />
         </button>

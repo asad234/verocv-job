@@ -1249,7 +1249,7 @@ export const dashboardTranslations = {
     stayActive: 'Håll din profil aktiv och uppdaterad',
 
     // Feature Request Form
-    featureRequestTitle: 'Begär en Funktion',
+    featureRequestTitle: 'Återkoppling',
     featureRequestDescription: 'Hjälp oss förbättra genom att föreslå nya funktioner',
     featureRequestSuccessMessage: 'Funktionsförfrågan skickad framgångsrikt!',
     featureRequestErrorMessage: 'Misslyckades att skicka funktionsförfrågan',

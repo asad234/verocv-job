@@ -7,6 +7,7 @@
 //                 Google Calendar invitation and a message to the candidate.
 //                 The candidate can be picked from the manager's employees (optional) or typed in.
 //                 Shown by ManagerInterviews (URL: ?interview=new  or  ?interview=<id>).
+//   Phone: digits only (PhoneInput — one "+" first is allowed); 6–15 digits when filled in.
 // ══════════════════════════════════════════════════════════════════════
 
 import type React from "react"
@@ -20,6 +21,8 @@ import {
 import type { useGoogleCalendar } from "./GoogleCalendarConnect"
 import { GoogleConnectResult } from "./GoogleCalendarConnect"
 import EmployeePicker, { type ManagedEmployee } from "../views/Employeepicker"
+import PhoneInput from "@/components/shared/PhoneInput"
+import { isValidPhone, sanitizePhone } from "@/utils/phone"
 import {
   DURATIONS, FORMAT_CFG, LIGHT, MEET_GREEN, NAVY, browserTimeZone, endOf, fmtLongDate, fmtTime,
   initials, isSameDay, isValidEmail, localToIso, toDateInput, toTimeInput,
@@ -80,7 +83,7 @@ function initialForm(editing?: Interview | null, defaultDate?: Date | null, copy
       employeeId: interview.employeeId ?? "",
       candidateName: interview.candidateName,
       candidateEmail: interview.candidateEmail,
-      candidatePhone: interview.candidatePhone,
+      candidatePhone: sanitizePhone(interview.candidatePhone ?? ""),
       position: interview.position,
       date: toDateInput(start),
       time: toTimeInput(start),
@@ -213,7 +216,7 @@ export default function InterviewBookingPage({ isEn, interview, defaultDate, cop
       setForm(prev => prev.employeeId !== emp.employeeId ? prev : {
         ...prev,
         candidateName: fullName || prev.candidateName,
-        candidatePhone: prev.candidatePhone.trim() ? prev.candidatePhone : phone,
+        candidatePhone: prev.candidatePhone.trim() ? prev.candidatePhone : sanitizePhone(phone),
       })
       setEmployeeTitle(title)
       setPrefill("done")
@@ -278,6 +281,9 @@ export default function InterviewBookingPage({ isEn, interview, defaultDate, cop
       e.time = isEn ? "Choose a time in the future" : "Välj en tid framåt i tiden"
     }
     if (form.format === "phone" && !form.candidatePhone.trim()) e.candidatePhone = isEn ? "Add the number to call" : "Ange numret att ringa"
+    else if (form.format === "phone" && !isValidPhone(form.candidatePhone)) {
+      e.candidatePhone = isEn ? "6–15 digits, may start with +" : "6–15 siffror, får börja med +"
+    }
     if (form.format === "in_person" && !form.location.trim()) e.location = isEn ? "Add the address" : "Ange adressen"
     if (form.format === "video" && !useGoogle && form.meetingLink.trim() && !/^https:\/\//i.test(form.meetingLink.trim())) {
       e.meetingLink = isEn ? "Must start with https://" : "Måste börja med https://"
@@ -527,8 +533,8 @@ export default function InterviewBookingPage({ isEn, interview, defaultDate, cop
             {form.format === "phone" && (
               <div className="mt-4">
                 <Label text={isEn ? "Candidate's phone number" : "Kandidatens telefonnummer"} required invalid={!!errorOf("candidatePhone")} />
-                <input type="tel" value={form.candidatePhone} onChange={e => set("candidatePhone", e.target.value)}
-                  aria-invalid={!!errorOf("candidatePhone")} placeholder="+46 70 123 45 67" className={cls("candidatePhone")} />
+                <PhoneInput value={form.candidatePhone} onChange={v => set("candidatePhone", v)}
+                  invalid={!!errorOf("candidatePhone")} placeholder="+46701234567" className={cls("candidatePhone")} />
                 <FieldError message={errorOf("candidatePhone")} />
               </div>
             )}
