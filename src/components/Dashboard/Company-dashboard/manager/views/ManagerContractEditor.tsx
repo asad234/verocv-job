@@ -103,7 +103,8 @@ export default function ManagerContractEditor() {
   const [sendError, setSendError] = useState<string | null>(null)
 
   // Review notes from the last AI generation (shown until dismissed).
-  const [aiNotes, setAiNotes] = useState<{ warnings: string[]; missingInformation: string[]; templateName?: string } | null>(null)
+  // fromTemplate = the template's text was used as it is (no AI).
+  const [aiNotes, setAiNotes] = useState<{ warnings: string[]; missingInformation: string[]; templateName?: string; fromTemplate?: boolean } | null>(null)
 
   // The id currently in state — lets us skip re-fetching right after our own save.
   const loadedIdRef = useRef<string>("")
@@ -331,7 +332,7 @@ export default function ManagerContractEditor() {
     setActiveSection("agreementTitle")
     setAiNotes(
       result.warnings.length > 0 || result.missingInformation.length > 0
-        ? { warnings: result.warnings, missingInformation: result.missingInformation, templateName: result.templateName }
+        ? { warnings: result.warnings, missingInformation: result.missingInformation, templateName: result.templateName, fromTemplate: options.mode === "from_template" }
         : null,
     )
   }
@@ -460,12 +461,16 @@ export default function ManagerContractEditor() {
                 <Icon icon="tabler:sparkles" className="w-4 h-4 flex-shrink-0 mt-0.5 text-purple-600" />
                 <div className="flex-1 min-w-0 space-y-2">
                   <p className="font-semibold text-purple-900">
-                    {isEn ? "AI draft created — review before sending" : "AI-utkast skapat — granska innan du skickar"}
+                    {aiNotes.fromTemplate
+                      ? (isEn ? `Template "${aiNotes.templateName ?? ""}" added — review before sending` : `Mallen "${aiNotes.templateName ?? ""}" har lagts in — granska innan du skickar`)
+                      : (isEn ? "AI draft created — review before sending" : "AI-utkast skapat — granska innan du skickar")}
                   </p>
                   {aiNotes.missingInformation.length > 0 && (
                     <div>
                       <p className="text-xs font-semibold text-gray-700">
-                        {isEn ? "Fill in these placeholders [ … ] in the sections:" : "Fyll i dessa platshållare [ … ] i avsnitten:"}
+                        {aiNotes.fromTemplate
+                          ? (isEn ? "Fill in these blanks from the template:" : "Fyll i dessa tomma fält från mallen:")
+                          : (isEn ? "Fill in these placeholders [ … ] in the sections:" : "Fyll i dessa platshållare [ … ] i avsnitten:")}
                       </p>
                       <ul className="mt-1 space-y-0.5 text-xs text-gray-600 list-disc pl-4">
                         {aiNotes.missingInformation.map((m, i) => <li key={i}>{m}</li>)}
@@ -474,7 +479,9 @@ export default function ManagerContractEditor() {
                   )}
                   {aiNotes.warnings.length > 0 && (
                     <div>
-                      <p className="text-xs font-semibold text-gray-700">{isEn ? "Legal notes:" : "Juridiska anmärkningar:"}</p>
+                      <p className="text-xs font-semibold text-gray-700">
+                        {aiNotes.fromTemplate ? (isEn ? "Notes:" : "Att tänka på:") : (isEn ? "Legal notes:" : "Juridiska anmärkningar:")}
+                      </p>
                       <ul className="mt-1 space-y-0.5 text-xs text-gray-600 list-disc pl-4">
                         {aiNotes.warnings.map((w, i) => <li key={i}>{w}</li>)}
                       </ul>

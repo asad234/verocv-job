@@ -1,4 +1,7 @@
 "use client"
+// "Generate Contract" has two choices:
+//   • Use AI           → AI writes every section from the information you filled in.
+//   • Use a template   → NO AI: the template's own text is put into the sections exactly as written.
 
 import type React from "react"
 import { useState, useEffect, useMemo } from "react"
@@ -98,7 +101,7 @@ export default function GenerateContractDialog({
     try {
       await onGenerate({
         mode: step,
-        prompt: prompt.trim(),
+        prompt: step === "ai_scratch" ? prompt.trim() : "", // templates are used as they are
         templateIds: step === "from_template" ? [selectedTemplateId] : [],
         language,
         keepExisting,
@@ -149,42 +152,40 @@ export default function GenerateContractDialog({
     </div>
   )
 
-  const OptionsBlock = (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs font-medium text-gray-600">{isEn ? "Contract language" : "Avtalsspråk"}</p>
-        <div className="flex items-center gap-1 p-1 bg-gray-100 rounded-lg">
-          {(["sv", "en"] as const).map(l => (
-            <button key={l} type="button" onClick={() => setLanguage(l)} disabled={loading}
-              className={clsx("px-3 py-1 rounded-md text-xs font-medium transition-all",
-                language === l ? "bg-white shadow text-gray-800" : "text-gray-500 hover:text-gray-700")}>
-              {l === "sv" ? "Svenska" : "English"}
-            </button>
-          ))}
-        </div>
+  const LanguageBlock = (
+    <div className="flex items-center justify-between gap-3">
+      <p className="text-xs font-medium text-gray-600">{isEn ? "Contract language" : "Avtalsspråk"}</p>
+      <div className="flex items-center gap-1 p-1 bg-gray-100 rounded-lg">
+        {(["sv", "en"] as const).map(l => (
+          <button key={l} type="button" onClick={() => setLanguage(l)} disabled={loading}
+            className={clsx("px-3 py-1 rounded-md text-xs font-medium transition-all",
+              language === l ? "bg-white shadow text-gray-800" : "text-gray-500 hover:text-gray-700")}>
+            {l === "sv" ? "Svenska" : "English"}
+          </button>
+        ))}
       </div>
+    </div>
+  )
 
-      {filledSections.length > 0 && (
-        <div className="rounded-xl border border-gray-100 p-3">
-          <label className="flex items-start gap-2.5 cursor-pointer">
-            <input type="checkbox" checked={keepExisting} onChange={e => setKeepExisting(e.target.checked)} disabled={loading}
-              className="mt-0.5 w-4 h-4 rounded border-gray-300" />
-            <span className="text-xs text-gray-600 leading-relaxed">
-              <span className="font-medium text-gray-800">
-                {isEn ? "Keep the sections I've already written" : "Behåll avsnitten jag redan har skrivit"}
-              </span>
-              <br />
-              {keepExisting
-                ? (isEn
-                  ? `${filledSections.length} section(s) stay as they are; the AI fills in the rest to match.`
-                  : `${filledSections.length} avsnitt behålls; AI:n fyller i resten så att det passar ihop.`)
-                : (isEn
-                  ? `All ${filledSections.length} written section(s) will be replaced by the new draft.`
-                  : `Alla ${filledSections.length} skrivna avsnitt ersätts av det nya utkastet.`)}
-            </span>
-          </label>
-        </div>
-      )}
+  const KeepExistingBlock = filledSections.length > 0 && (
+    <div className="rounded-xl border border-gray-100 p-3">
+      <label className="flex items-start gap-2.5 cursor-pointer">
+        <input type="checkbox" checked={keepExisting} onChange={e => setKeepExisting(e.target.checked)} disabled={loading}
+          className="mt-0.5 w-4 h-4 rounded border-gray-300" />
+        <span className="text-xs text-gray-600 leading-relaxed">
+          <span className="font-medium text-gray-800">
+            {isEn ? "Keep the sections I've already written" : "Behåll avsnitten jag redan har skrivit"}
+          </span>
+          <br />
+          {keepExisting
+            ? (isEn
+              ? `${filledSections.length} section(s) stay as they are; the rest are filled in.`
+              : `${filledSections.length} avsnitt behålls; resten fylls i.`)
+            : (isEn
+              ? `All ${filledSections.length} written section(s) will be replaced.`
+              : `Alla ${filledSections.length} skrivna avsnitt ersätts.`)}
+        </span>
+      </label>
     </div>
   )
 
@@ -218,7 +219,7 @@ export default function GenerateContractDialog({
               {step === "ai_scratch"
                 ? (isEn ? "Generate with AI" : "Generera med AI")
                 : step === "from_template"
-                  ? (isEn ? "Generate from Template" : "Generera från Mall")
+                  ? (isEn ? "Use a Template" : "Använd en Mall")
                   : (isEn ? "Generate Contract" : "Generera Kontrakt")}
             </h2>
           </div>
@@ -256,11 +257,11 @@ export default function GenerateContractDialog({
                 <Icon icon="tabler:file-symlink" className="w-5 h-5" style={{ color: NAVY }} />
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-gray-800">{isEn ? "Generate from one of your templates" : "Generera utifrån en av dina mallar"}</p>
+                <p className="text-sm font-semibold text-gray-800">{isEn ? "Use one of your templates" : "Använd en av dina mallar"}</p>
                 <p className="text-xs text-gray-400 mt-0.5">
                   {isEn
-                    ? "AI adapts your company's own contract template to this employee and fills every section."
-                    : "AI anpassar företagets egen kontraktsmall till denna medarbetare och fyller alla avsnitt."}
+                    ? "Your template's text is placed into the contract sections exactly as written — no AI."
+                    : "Mallens text läggs in i kontraktets avsnitt precis som den är skriven — ingen AI."}
                 </p>
               </div>
               <Icon icon="tabler:chevron-right" className="w-4 h-4 text-gray-300 ml-auto flex-shrink-0 mt-1" />
@@ -284,12 +285,15 @@ export default function GenerateContractDialog({
                 className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm resize-none outline-none focus:ring-2 focus:ring-purple-100 disabled:bg-gray-50"
               />
             </div>
-            {OptionsBlock}
+            <div className="space-y-3">
+              {LanguageBlock}
+              {KeepExistingBlock}
+            </div>
             {Disclaimer}
           </div>
         )}
 
-        {/* ── STEP: from template ── */}
+        {/* ── STEP: from template (no AI) ── */}
         {step === "from_template" && (
           <div className="p-5 space-y-4">
             {templatesLoading ? (
@@ -314,7 +318,7 @@ export default function GenerateContractDialog({
             ) : (
               <>
                 <div>
-                  <p className="text-xs text-gray-500 mb-2">{isEn ? "Choose a template to base this contract on:" : "Välj en mall att basera kontraktet på:"}</p>
+                  <p className="text-xs text-gray-500 mb-2">{isEn ? "Choose the template to use:" : "Välj mallen som ska användas:"}</p>
                   <div className="space-y-1.5 max-h-56 overflow-y-auto">
                     {templates.map(file => {
                       const cfg = fileIcon(file.mimeType)
@@ -348,17 +352,14 @@ export default function GenerateContractDialog({
                   </div>
                 </div>
 
-                {FactsCard}
+                {KeepExistingBlock}
 
-                <div>
-                  <p className="text-xs font-medium text-gray-600 mb-1.5">{isEn ? "Additional notes (optional)" : "Ytterligare anteckningar (valfritt)"}</p>
-                  <textarea value={prompt} onChange={e => setPrompt(e.target.value)} rows={3} disabled={loading}
-                    placeholder={isEn ? "Anything specific to adjust for this employee…" : "Något specifikt att justera för denna medarbetare…"}
-                    className="w-full px-3 py-2.5 rounded-xl border border-gray-200 text-sm resize-none outline-none focus:ring-2 focus:ring-purple-100 disabled:bg-gray-50" />
+                <div className="flex items-start gap-1.5 text-[10px] text-gray-400 leading-relaxed">
+                  <Icon icon="tabler:info-circle" className="w-3 h-3 flex-shrink-0 mt-0.5" />
+                  {isEn
+                    ? "Nothing is rewritten — each part of the template goes into the matching section. Check the sections afterwards and fill in any blanks like [ … ] or ____."
+                    : "Inget skrivs om — varje del av mallen hamnar i det matchande avsnittet. Granska avsnitten efteråt och fyll i tomma fält som [ … ] eller ____."}
                 </div>
-
-                {OptionsBlock}
-                {Disclaimer}
               </>
             )}
           </div>
@@ -376,7 +377,7 @@ export default function GenerateContractDialog({
         {step !== "choose" && (
           <div className="flex items-center justify-between gap-3 px-5 py-4 bg-gray-50 border-t border-gray-100 sticky bottom-0">
             <span className="text-[11px] text-gray-400">
-              {loading ? (isEn ? "This can take up to a minute…" : "Detta kan ta upp till en minut…") : ""}
+              {loading && step === "ai_scratch" ? (isEn ? "This can take up to a minute…" : "Detta kan ta upp till en minut…") : ""}
             </span>
             <div className="flex items-center gap-3">
               <button onClick={onClose} disabled={loading}
@@ -389,7 +390,12 @@ export default function GenerateContractDialog({
                 {loading ? (
                   <>
                     <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-                    {isEn ? "Generating…" : "Genererar…"}
+                    {step === "from_template" ? (isEn ? "Reading template…" : "Läser mallen…") : (isEn ? "Generating…" : "Genererar…")}
+                  </>
+                ) : step === "from_template" ? (
+                  <>
+                    <Icon icon="tabler:file-import" className="w-4 h-4" />
+                    {isEn ? "Use Template" : "Använd Mall"}
                   </>
                 ) : (
                   <>

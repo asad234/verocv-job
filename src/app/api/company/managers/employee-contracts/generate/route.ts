@@ -1,8 +1,10 @@
 // ══════════════════════════════════════════════════════════════════════
 // FILE LOCATION:  src/app/(frontend)/api/company/managers/employee-contracts/generate/route.ts
 // URL:            POST  /api/company/managers/employee-contracts/generate
-// WHAT IT DOES:   Manager: generate all agreement sections with AI — either from scratch,
-//                 or based on the reference files (contract templates) the manager picked.
+// WHAT IT DOES:   Manager: fill in the agreement sections.
+//   • mode "ai_scratch"    → AI writes every section (needs OPENAI_API_KEY).
+//   • mode "from_template" → NO AI: the chosen template's own text is placed into the
+//                            matching sections word for word (templateToSections.ts).
 //
 // If your app folder has no "(frontend)" group, use the same path without it:
 //   src/app/api/company/managers/employee-contracts/generate/route.ts
@@ -30,6 +32,7 @@ import {
   TemplateReadError,
   type TemplateForAi,
 } from '@/utils/server/extractTemplateText'
+import { splitTemplateIntoSections } from '@/utils/server/templateToSections'
 
 /* ═════════════════════════════════════════════════════════════
    body: {
@@ -53,11 +56,8 @@ const MODEL = process.env.OPENAI_CONTRACT_MODEL || 'gpt-4o'
 // Reasoning models (o-series, gpt-5) don't accept a custom temperature.
 const SUPPORTS_TEMPERATURE = !/^(o\d|gpt-5)/i.test(MODEL)
 
-const MAX_TEMPLATES = 3
 const MAX_PROMPT_CHARS = 4_000
 const MAX_EXISTING_SECTION_CHARS = 4_000
-// All selected templates share this budget (~22k tokens).
-const TOTAL_TEMPLATE_CHARS = 90_000
 
 const fail = (message: string, status: number) => NextResponse.json({ message }, { status })
 
@@ -66,12 +66,6 @@ export async function POST(req: NextRequest) {
     /* ── 1. Auth + config ── */
     const managerId = await requireManagerId(req)
     if (managerId === null) return fail('Not authorized', 403)
-
-    const apiKey = process.env.OPENAI_API_KEY
-    if (!apiKey) {
-      console.error('❌ OPENAI_API_KEY is not set')
-      return fail('AI generation is not configured on the server.', 500)
-    }
 
     /* ── 2. Validate input ── */
     let body: any
@@ -101,53 +95,77 @@ export async function POST(req: NextRequest) {
     }
     const hasExistingSections = Object.keys(existingSections).length > 0
 
-    /* ── 3. Load the chosen reference files (from_template only) ── */
-    const templates: TemplateForAi[] = []
-
+    /* ── From template: no AI — use the template's text exactly as it is ── */
     if (mode === 'from_template') {
-      // Accept templateIds (array) and, for older clients, templateId (single).
       const rawIds: unknown[] = Array.isArray(body?.templateIds)
         ? body.templateIds
         : body?.templateId != null
           ? [body.templateId]
           : []
-      const ids = [...new Set(rawIds.map((v) => String(v ?? '').trim()).filter(Boolean))]
-
-      if (ids.length === 0) return fail('Choose at least one reference file to generate from', 400)
-      if (ids.length > MAX_TEMPLATES)
-        return fail(`Choose at most ${MAX_TEMPLATES} reference files`, 400)
+      const id = rawIds.map((v) => String(v ?? '').trim()).find(Boolean)
+      if (!id) return fail('Choose a template to use', 400)
 
       const payload = await getPayload({ config })
-      const perFileBudget = Math.min(
-        MAX_TEMPLATE_CHARS,
-        Math.floor(TOTAL_TEMPLATE_CHARS / ids.length),
-      )
+      const doc: any = await payload
+        .findByID({
+          collection: 'contract-templates',
+          id,
+          depth: 0,
+          overrideAccess: true,
+          disableErrors: true,
+        })
+        .catch(() => null)
+      // A manager may only use their own reference files.
+      if (!doc || Number(relId(doc.owner)) !== managerId)
+        return fail('The chosen template was not found', 404)
 
-      for (const id of ids) {
-        const doc: any = await payload
-          .findByID({
-            collection: 'contract-templates',
-            id,
-            depth: 0,
-            overrideAccess: true,
-            disableErrors: true,
-          })
-          .catch(() => null)
-
-        // A manager may only use their own reference files.
-        if (!doc || Number(relId(doc.owner)) !== managerId) {
-          return fail('One of the chosen reference files was not found', 404)
-        }
-
-        try {
-          templates.push(await loadTemplateForAi(doc, perFileBudget))
-        } catch (err) {
-          if (err instanceof TemplateReadError)
-            return fail(`${doc.filename ?? 'File'}: ${err.message}`, err.status)
-          throw err
-        }
+      let template: TemplateForAi
+      try {
+        template = await loadTemplateForAi(doc, MAX_TEMPLATE_CHARS)
+      } catch (err) {
+        if (err instanceof TemplateReadError)
+          return fail(`${doc.filename ?? 'File'}: ${err.message}`, err.status)
+        throw err
       }
+      if (template.kind !== 'text' || !template.text.trim()) {
+        return fail(
+          language === 'en'
+            ? "The text in this template can't be read (it is probably a scanned PDF). Save it as DOCX or a text-based PDF and upload it again."
+            : 'Texten i mallen går inte att läsa (troligen en skannad PDF). Spara den som DOCX eller textbaserad PDF och ladda upp den igen.',
+          422,
+        )
+      }
+
+      const split = splitTemplateIntoSections(template.text, language === 'en')
+      const sections = Object.fromEntries(
+        SECTION_KEYS.map((key) => [
+          key,
+          existingSections[key] ?? split.sections[key as keyof typeof split.sections] ?? '',
+        ]),
+      ) as Record<AiSectionKey, string>
+
+      return NextResponse.json(
+        {
+          sections,
+          warnings: split.warnings,
+          missingInformation: split.blanks,
+          templateNames: [template.name],
+          templateName: template.name,
+          usedAi: false,
+        },
+        { status: 200 },
+      )
     }
+
+    /* ── AI (from scratch) ── */
+    const apiKey = process.env.OPENAI_API_KEY
+    if (!apiKey) {
+      console.error('❌ OPENAI_API_KEY is not set')
+      return fail('AI generation is not configured on the server.', 500)
+    }
+
+    // (AI mode doesn't use reference files — templates are applied without AI above.)
+    const templates: TemplateForAi[] = []
 
     /* ── 4. Call OpenAI with a strict JSON schema ── */
     const systemPrompt = buildSystemPrompt({ language, mode, hasExistingSections })
