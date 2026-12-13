@@ -289,7 +289,8 @@ export const authOptions: NextAuthOptions = {
           if (userResult.docs.length > 0) {
             const dbUser = userResult.docs[0]
             if (dbUser) {
-              token.roles = dbUser.roles || token.roles
+              // `as typeof token.roles`: the JWT type (next-auth.d.ts) doesn't list 'sales-team'.
+              token.roles = (dbUser.roles || token.roles) as typeof token.roles
               token.isNewUser = isOnboardingExemptRole(dbUser.roles)
                 ? false
                 : !dbUser.onboardingCompleted

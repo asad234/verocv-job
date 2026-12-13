@@ -14,6 +14,8 @@ import Link from "next/link"
 import { signIn } from "next-auth/react"
 import Image from "next/image"
 import { useAuthTranslation } from "@/hooks/useAuthTranslation"
+// Which dashboard belongs to which role (admin | client-admin | client-manager | client | sales-team)
+import { afterLogin } from "@/utils/authRoutes"
 
 
 interface SignInFormProps {
@@ -52,8 +54,12 @@ export const SignInForm = ({ onSwitchToSignUp }: SignInFormProps) => {
         setError(response.error)
       } else if (response?.ok) {
         console.log("✅ Credentials login successful")
-        const callbackUrl = searchParams.get("callbackUrl") || "/dashboard"
-        router.push(callbackUrl)
+        // Same login page for everyone — the account's role decides the dashboard:
+        // sales team → sales-team dashboard, business admin / manager → their dashboard,
+        // VeroCV users → /dashboard. A callbackUrl is only followed if that role may open it.
+        const sessionRes = await fetch("/api/auth/session", { cache: "no-store" })
+        const sessionData = await sessionRes.json()
+        router.replace(afterLogin(sessionData?.user?.roles, searchParams.get("callbackUrl")))
       } else {
         setError(t.loginFailed)
       }

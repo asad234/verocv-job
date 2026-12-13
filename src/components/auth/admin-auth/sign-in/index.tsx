@@ -14,16 +14,8 @@ import Link from "next/link"
 import { signIn } from "next-auth/react"
 import Image from "next/image"
 import { useAuthTranslation } from "@/hooks/useAuthTranslation"
-
-/* ─── Role → dashboard path ─── */
-/* These values match the 'roles' select options in the Users collection:
-   admin | client-admin | client-manager | client */
-const ROLE_REDIRECT: Record<string, string> = {
-  admin: "/admin",
-  "client-admin": "/companies/company-dashboard/business-admin",
-  "client-manager": "/companies/company-dashboard/admin-dashboard",
-  client: "/dashboard",
-}
+// Which dashboard belongs to which role (admin | client-admin | client-manager | client | sales-team)
+import { afterLogin } from "@/utils/authRoutes"
 
 interface SignInFormProps {
   onSwitchToSignUp?: () => void
@@ -54,18 +46,12 @@ export const AdminSignInForm = ({ onSwitchToSignUp }: SignInFormProps) => {
       if (response?.error) {
         setError(response.error)
       } else if (response?.ok) {
-        /* ── Read the role from the session, then redirect by role ── */
-        const sessionRes = await fetch("/api/auth/session")
+        /* ── Read the role from the session, then go to that role's dashboard ──
+           A callbackUrl is only followed when this role may open it
+           (e.g. a sales-team account is never sent to the business-admin dashboard). */
+        const sessionRes = await fetch("/api/auth/session", { cache: "no-store" })
         const sessionData = await sessionRes.json()
-        const role = sessionData?.user?.roles
-
-        const explicitCallback = searchParams.get("callbackUrl")
-        const destination =
-          explicitCallback ||
-          (typeof role === "string" ? ROLE_REDIRECT[role] : undefined) ||
-          "/dashboard"
-
-        router.push(destination)
+        router.replace(afterLogin(sessionData?.user?.roles, searchParams.get("callbackUrl")))
       } else {
         setError(t.loginFailed)
       }
