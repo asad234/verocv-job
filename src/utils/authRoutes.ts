@@ -1,5 +1,5 @@
 // ══════════════════════════════════════════════════════════════════════
-// FILE LOCATION:  src/utils/authRoutes.ts   (NEW)
+// FILE LOCATION:  src/utils/authRoutes.ts   (REPLACE — now includes the sales team)
 // WHAT IT DOES:   Which dashboard belongs to which role. Used by:
 //                   • src/middleware.ts — blocks dashboards when you're not logged in
 //                     (or not allowed), BEFORE the page loads
@@ -7,7 +7,7 @@
 //                 No imports → safe to use in middleware (Edge runtime) and in the browser.
 // ══════════════════════════════════════════════════════════════════════
 
-export type Role = 'admin' | 'client-admin' | 'client-manager' | 'client'
+export type Role = 'admin' | 'client-admin' | 'client-manager' | 'client' | 'sales-team'
 
 /** Where each role lands after logging in. */
 export const ROLE_HOME: Record<Role, string> = {
@@ -15,6 +15,7 @@ export const ROLE_HOME: Record<Role, string> = {
   'client-admin': '/companies/company-dashboard/business-admin',
   'client-manager': '/companies/company-dashboard/admin-dashboard',
   client: '/dashboard',
+  'sales-team': '/companies/company-dashboard/sales-team',
 }
 
 /** The protected areas and who may open them. */
@@ -33,6 +34,12 @@ export const PROTECTED_AREAS: { prefix: string; roles: Role[]; login: string }[]
     prefix: '/companies/company-dashboard/manager',
     roles: ['client-manager'],
     login: '/companies/auth/login',
+  },
+  // VeroCV's sales team (and VeroCV admins). Sign-in page: /companies/sales-team
+  {
+    prefix: '/companies/company-dashboard/sales-team',
+    roles: ['sales-team', 'admin'],
+    login: '/companies/sales-team',
   },
   // Anything else under company-dashboard: any company account.
   {
