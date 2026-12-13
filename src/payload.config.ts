@@ -36,6 +36,8 @@ import UserPresence from './collections/UserPresence'
 import ManagerDeletions from './collections/ManagerDeletions'
 import ManagerAvailability from './collections/ManagerAvailability'
 import TimeOffRequests from './collections/TimeOffRequests'
+import DemoBookings from './collections/Demo-Bookings'
+import FeatureRequests from './collections/Feature-Requests'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -108,6 +110,8 @@ export default buildConfig({
     ManagerDeletions,
     ManagerAvailability,
     TimeOffRequests,
+    DemoBookings,
+    FeatureRequests,
   ],
   secret: process.env.PAYLOAD_SECRET,
   sharp,

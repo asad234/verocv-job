@@ -103,6 +103,9 @@ export const Users: CollectionConfig = {
         { label: 'Client Admin', value: 'client-admin' },
         { label: 'Client Manager', value: 'client-manager' },
         { label: 'Client', value: 'client' },
+        // VeroCV's own sales team — dashboard at /companies/company-dashboard/sales-team
+        // (sign in at /companies/sales-team). Only a full admin can create these accounts.
+        { label: 'Sales Team', value: 'sales-team' },
       ],
       defaultValue: 'client',
       required: true,

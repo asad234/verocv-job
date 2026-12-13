@@ -97,6 +97,8 @@ export interface Config {
     'manager-deletions': ManagerDeletion;
     'manager-availability': ManagerAvailability;
     'time-off-requests': TimeOffRequest;
+    'demo-bookings': DemoBooking;
+    'feature-requests': FeatureRequest;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -139,6 +141,8 @@ export interface Config {
     'manager-deletions': ManagerDeletionsSelect<false> | ManagerDeletionsSelect<true>;
     'manager-availability': ManagerAvailabilitySelect<false> | ManagerAvailabilitySelect<true>;
     'time-off-requests': TimeOffRequestsSelect<false> | TimeOffRequestsSelect<true>;
+    'demo-bookings': DemoBookingsSelect<false> | DemoBookingsSelect<true>;
+    'feature-requests': FeatureRequestsSelect<false> | FeatureRequestsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -413,7 +417,7 @@ export interface Profile {
 export interface User {
   id: number;
   name: string;
-  roles: 'admin' | 'client-admin' | 'client-manager' | 'client';
+  roles: 'admin' | 'client-admin' | 'client-manager' | 'client' | 'sales-team';
   authType: 'credentials' | 'google' | 'linkedin' | 'github';
   hasPassword?: boolean | null;
   /**
@@ -1434,6 +1438,60 @@ export interface TimeOffRequest {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "demo-bookings".
+ */
+export interface DemoBooking {
+  id: number;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone?: string | null;
+  role?: string | null;
+  language?: ('sv' | 'en') | null;
+  status: 'new' | 'contacted' | 'meeting_booked' | 'won' | 'lost';
+  notes?: string | null;
+  handledBy?: (number | null) | User;
+  /**
+   * Set when the sales team created an account from this booking.
+   */
+  companyAdmin?: (number | null) | User;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "feature-requests".
+ */
+export interface FeatureRequest {
+  id: number;
+  featureName: string;
+  featureDescription: string;
+  experienceRating?: string | null;
+  contactInfo?: string | null;
+  submittedBy?: (number | null) | User;
+  submitterName?: string | null;
+  submitterEmail?: string | null;
+  submitterRole?: string | null;
+  companyName?: string | null;
+  status: 'new' | 'reviewing' | 'planned' | 'in_progress' | 'done' | 'declined';
+  priority?: ('low' | 'normal' | 'high') | null;
+  assignedTo?: (number | null) | User;
+  internalNotes?: string | null;
+  messages?:
+    | {
+        author?: (number | null) | User;
+        authorName?: string | null;
+        body: string;
+        emailed?: boolean | null;
+        sentAt?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -1567,6 +1625,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'time-off-requests';
         value: number | TimeOffRequest;
+      } | null)
+    | ({
+        relationTo: 'demo-bookings';
+        value: number | DemoBooking;
+      } | null)
+    | ({
+        relationTo: 'feature-requests';
+        value: number | FeatureRequest;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -2606,6 +2672,55 @@ export interface TimeOffRequestsSelect<T extends boolean = true> {
   decidedAt?: T;
   decisionNote?: T;
   cancelledAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "demo-bookings_select".
+ */
+export interface DemoBookingsSelect<T extends boolean = true> {
+  firstName?: T;
+  lastName?: T;
+  email?: T;
+  phone?: T;
+  role?: T;
+  language?: T;
+  status?: T;
+  notes?: T;
+  handledBy?: T;
+  companyAdmin?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "feature-requests_select".
+ */
+export interface FeatureRequestsSelect<T extends boolean = true> {
+  featureName?: T;
+  featureDescription?: T;
+  experienceRating?: T;
+  contactInfo?: T;
+  submittedBy?: T;
+  submitterName?: T;
+  submitterEmail?: T;
+  submitterRole?: T;
+  companyName?: T;
+  status?: T;
+  priority?: T;
+  assignedTo?: T;
+  internalNotes?: T;
+  messages?:
+    | T
+    | {
+        author?: T;
+        authorName?: T;
+        body?: T;
+        emailed?: T;
+        sentAt?: T;
+        id?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
 }

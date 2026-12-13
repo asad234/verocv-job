@@ -12,7 +12,7 @@ import crypto from 'crypto'
 // regardless of onboardingCompleted state — their accounts are set up directly
 // by an admin/business-admin, not through self-serve signup.
 const isOnboardingExemptRole = (roles: unknown) =>
-  roles === 'client-admin' || roles === 'client-manager'
+  roles === 'client-admin' || roles === 'client-manager' || roles === 'sales-team'
 
 export const authOptions: NextAuthOptions = {
   providers: [

@@ -1,8 +1,10 @@
 // ══════════════════════════════════════════════════════════════════════
 // FILE LOCATION:  src/app/(frontend)/api/book-demo/route.ts   (REPLACE)
 // URL:            POST /api/book-demo
-// WHAT IT DOES:   "Book a demo" form on /companies/book-demo → emails the request to
-//                 info@verocv.se with Resend, and sends the person a short confirmation.
+// WHAT IT DOES:   "Book a demo" form on /companies/book-demo →
+//                 • saved in the "demo-bookings" collection (Sales team → Demo bookings)
+//                 • emailed to info@verocv.se + every sales-team member (Resend)
+//                 • a short confirmation to the person who booked.
 //   Body: { firstName, lastName, email, phone?, role, website (honeypot), language }
 //   • Required: firstName, lastName, email, role. Phone is optional, but if it is
 //     sent it must be digits only (may start with +), 6–15 digits.
@@ -18,7 +20,11 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { Resend } from 'resend'
+import { getPayload } from 'payload'
+import config from '@payload-config'
 import { isValidPhone, sanitizePhone } from '@/utils/phone'
+import { publicSiteUrl } from '@/utils/server/siteUrl'
+import { salesTeamEmails } from '@/utils/server/salesTeam'
 
 const TO = process.env.DEMO_REQUEST_TO || 'info@verocv.se'
 const FROM = process.env.RESEND_FROM || 'VeroCV <noreply@verocv.se>'
@@ -86,6 +92,22 @@ export async function POST(req: NextRequest) {
 
     const fullName = `${f.firstName} ${f.lastName}`.trim()
 
+    /* ─── 0. Save it for the sales team (the emails still go out if this fails) ─── */
+    const payload = await getPayload({ config })
+    let saved = false
+    try {
+      await payload.create({
+        collection: 'demo-bookings',
+        data: { ...f, phone: f.phone || undefined, language: lang, status: 'new' } as any,
+        overrideAccess: true,
+      })
+      saved = true
+    } catch (e) {
+      console.error('⚠️ Could not save demo booking:', e)
+    }
+    const salesTeam = await salesTeamEmails(payload)
+    const dashboardUrl = `${publicSiteUrl(req)}/companies/company-dashboard/sales-team?view=demo_bookings`
+
     /* ─── 1. Internal email to info@verocv.se ─── */
     const row = (label: string, value: string) =>
       value
@@ -103,6 +125,7 @@ export async function POST(req: NextRequest) {
         <table style="border-collapse:collapse;width:100%">
           ${row('Namn', fullName)}${row('E-post', f.email)}${row('Telefon', f.phone)}${row('Roll', f.role)}
         </table>
+        ${saved ? `<p style="margin:24px 0 0"><a href="${esc(dashboardUrl)}" style="display:inline-block;background:#051650;color:#fff;text-decoration:none;padding:10px 18px;border-radius:10px;font-weight:bold;font-size:13px">Öppna i säljteamets översikt</a></p>` : ''}
         <p style="margin-top:28px;color:#94a3b8;font-size:12px">Svara direkt på detta mejl för att kontakta ${esc(fullName)}. Formulärets språk: ${lang === 'sv' ? 'svenska' : 'engelska'}.</p>
       </div>`
 
@@ -119,12 +142,16 @@ export async function POST(req: NextRequest) {
     const internal = await resend.emails.send({
       from: FROM,
       to: [TO],
+      // The sales team gets every demo request too.
+      ...(salesTeam.filter((e) => e !== TO.toLowerCase()).length
+        ? { bcc: salesTeam.filter((e) => e !== TO.toLowerCase()) }
+        : {}),
       replyTo: f.email,
       subject: `Demoförfrågan: ${fullName} (${f.role})`,
       html,
       text,
     })
-    if (internal.error) {
+    if (internal.error && !saved) {
       console.error('❌ Resend (demo request) failed:', internal.error)
       return NextResponse.json(
         { error: 'Could not send your request. Please try again.' },
@@ -156,6 +183,8 @@ export async function POST(req: NextRequest) {
       subject: confirm.subject,
       html: `<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0f172a;font-size:14px;line-height:1.6">${confirm.body}</div>`,
     })
+    if (internal.error)
+      console.error('❌ Resend (demo request) failed — but it is saved:', internal.error)
     if (confirmation.error) console.warn('⚠️ Demo confirmation email failed:', confirmation.error)
 
     return NextResponse.json({ ok: true }, { status: 200 })
