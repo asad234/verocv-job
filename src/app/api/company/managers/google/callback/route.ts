@@ -7,20 +7,25 @@
 //
 // Register this exact URL in Google Cloud Console → Credentials → OAuth client →
 // "Authorized redirect URIs", e.g. https://your-domain/api/company/managers/google/callback
+// FIXED: sends people back to the real domain (not localhost) + accepts the sales team.
 // ══════════════════════════════════════════════════════════════════════
 
 import { NextRequest, NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import config from '@payload-config'
-import { requireManagerId } from '@/utils/server/Contractaccess'
+import { resolveManagerContext } from '@/utils/server/managerDelegation'
 import {
   GoogleCalendarError,
   saveConnectionFromCode,
   verifyState,
 } from '@/utils/server/googleCalendar'
+import { publicSiteUrl } from '@/utils/server/siteUrl'
+import { requireSalesTeam } from '@/utils/server/salesTeam'
 
+// The site's real address (https://www.verocv.se) — on Amplify req.nextUrl.origin is
+// http://localhost:3000, which sent people to "localhost" after connecting.
 function back(req: NextRequest, returnTo: string, result: string) {
-  const url = new URL(returnTo, req.nextUrl.origin)
+  const url = new URL(returnTo, publicSiteUrl(req))
   url.searchParams.set('google', result)
   return NextResponse.redirect(url)
 }
@@ -35,8 +40,10 @@ export async function GET(req: NextRequest) {
     return back(req, state.returnTo, params.get('error') === 'access_denied' ? 'denied' : 'error')
 
   // The person finishing the flow must be the manager who started it.
-  const managerId = await requireManagerId(req)
-  if (managerId === null || managerId !== state.uid)
+  const ctx = await resolveManagerContext(req)
+  if (ctx?.actingAs) return back(req, state.returnTo, 'not_authorized')
+  const managerId = ctx?.managerId ?? (await requireSalesTeam(req))?.id ?? null
+  if (managerId == null || managerId !== state.uid)
     return back(req, state.returnTo, 'not_authorized')
 
   const code = params.get('code')
