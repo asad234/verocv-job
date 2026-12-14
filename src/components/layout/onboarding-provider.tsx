@@ -17,17 +17,27 @@ export default function OnboardingProvider({ children }: OnboardingProviderProps
   const pathname = usePathname()
   const checkingRef = useRef(false)
 
-  // Don't show onboarding on auth pages or admin pages
+  // Onboarding is only for normal VeroCV users (role "client").
+  // Business admins, managers, sales team and admins never see it.
+  const rawRole = (session?.user as { roles?: unknown } | undefined)?.roles
+  const role = Array.isArray(rawRole) ? rawRole[0] : rawRole
+  const isOnboardingRole = !role || role === "client"
+
+  // Don't show onboarding on auth pages, admin pages or any company page
+  // (business-admin / manager / sales-team dashboards and their sign-in pages).
   const isAuthPage =
     pathname?.startsWith("/auth") ||
     pathname === "/register" ||
     pathname === "/login" ||
     pathname?.startsWith("/admin") ||
-    pathname?.startsWith("/api")
+    pathname?.startsWith("/api") ||
+    pathname?.startsWith("/companies") ||
+    (status === "authenticated" && !isOnboardingRole)
 
   useEffect(() => {
     // Skip if loading, on auth pages, or already checked
     if (status === "loading" || isAuthPage || hasChecked) {
+      if (isAuthPage) setShowOnboarding(false)
       return
     }
 

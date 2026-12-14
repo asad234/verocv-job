@@ -216,9 +216,13 @@ export const Users: CollectionConfig = {
       },
     ],
     afterChange: [
-      async ({ doc, req, operation }) => {
+      async ({ doc, req, operation, context }) => {
         if (operation === 'create') {
           const { name, email, id, roles } = doc
+
+          // The code that created this account saves the profile record itself
+          // (e.g. /api/sales-team/create-company-admin) → nothing to do here.
+          if (context?.skipProfileRecord) return
 
           if (!name || typeof name !== 'string') {
             console.error('❌ User name is missing or invalid:', { name, email, id })
@@ -277,6 +281,17 @@ export const Users: CollectionConfig = {
                   console.log(`✅ ${targetCollection} created for user:`, id)
                 }
               } catch (error) {
+                // Another code path (e.g. create-manager) created the record a moment
+                // after our check — the record exists, so this isn't a problem.
+                const again = await req.payload
+                  .find({
+                    collection: targetCollection,
+                    where: { user: { equals: id } },
+                    limit: 1,
+                    overrideAccess: true,
+                  })
+                  .catch(() => null)
+                if (again?.docs?.length) return
                 console.error(`❌ Deferred creation of ${targetCollection} failed:`, error)
               }
             }, 0)

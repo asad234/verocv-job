@@ -114,9 +114,11 @@ export async function POST(req: NextRequest) {
         createdBy: me.id, // the sales-team member who created the customer
       } as any,
       overrideAccess: true,
+      // This route saves business-admin-info below — the Users hook mustn't create one too.
+      context: { skipProfileRecord: true },
     })
 
-    // 2. The company (business-admin-info). The Users hook may create an empty one at the same time.
+    // 2. The company (business-admin-info).
     const info = {
       firstName: f.firstName,
       lastName: f.lastName,
